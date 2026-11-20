@@ -3,6 +3,8 @@ function compare_reml_spm(out)
 % ANOVA (dependence, unequal variance) on ds000030: three maps per subject
 % (PCC zFC, mPFC zFC, positive binary degree z) as three conditions.
 %   compare_reml_spm('C:/tmp/remlcheck')
+repoRoot = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+addpath(fullfile(repoRoot, 'SeeCAT'));
 if exist(out, 'dir'), rmdir(out, 's'); end
 mkdir(out);
 in = 'D:/data/SeeCAT_e2e/ds000030/seecat';
@@ -20,7 +22,8 @@ for s = 1:numel(subs)
     end
 end
 [Y, V] = seecat.io.read_nii(nii);
-gm = seecat.io.read_nii('D:/verysync/dropbox/Works/Claude_Project/SeeCAT/SeeCAT/templates/tpl-IXI549Space_res-3_label-GM_mask.nii', 'Ref', V(1)) > 0;
+gmFile = fullfile(repoRoot, 'SeeCAT', 'templates', 'tpl-IXI549Space_res-3_label-GM_mask.nii');
+gm = seecat.io.read_nii(gmFile, 'Ref', V(1)) > 0;
 mask = gm & all(Y ~= 0 & isfinite(Y), 4);
 seecat.io.write_nii(uint8(mask), V(1), fullfile(out, 'mask.nii'), 'DataType', 'uint8');
 Ym = reshape(Y, [], numel(nii))'; Ym = Ym(:, mask(:));

@@ -4,7 +4,8 @@
 % mask_ICV, FD, PCC seed correlations, CSF/WM signal agreement between
 % grids, and the spatial r of the 2 mm PCC map (on the 3 mm grid) with the
 % 3 mm map.
-addpath('D:/verysync/dropbox/Works/Claude_Project/SeeCAT/SeeCAT');
+repoRoot = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+addpath(fullfile(repoRoot, 'SeeCAT'));
 addpath('D:/verysync/dropbox/SciTools/MatlabToolbox/spm');
 units = {'ds000030', 'sub-11061', 'sub-11061_task-rest'; 'ds000030', 'sub-50048', 'sub-50048_task-rest';
          'ds002785', 'sub-0001', 'sub-0001_task-restingstate_acq-mb3'; 'ds002785', 'sub-0002', 'sub-0002_task-restingstate_acq-mb3'};
