@@ -28,7 +28,7 @@ t = tic;
     'sign', {cfg.sign}, 'weight', {cfg.weight}, 'exclude_local_mm', cfg.exclude_local_mm, ...
     'distance_edges', cfg.distance_edges));
 log('degree: %d voxels, %d of %d frames, %d map(s) in %.1f s', nnz(S.in), S.n_kept, S.n_frames, numel(maps), toc(t));
-src = ['bids:seecat:' strrep(unit.bold(numel(cfg.input_dir) + 2:end), '\', '/')];
+src = [seecat.bids.derivative_prefix(cfg) strrep(unit.bold(numel(cfg.input_dir) + 2:end), '\', '/')];
 opt = struct('output_dir', cfg.output_dir, 'work_dir', unit.work_dir, 'manifest', unit.manifest);
 if ~exist(unit.work_dir, 'dir')
     mkdir(unit.work_dir);

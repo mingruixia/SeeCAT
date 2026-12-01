@@ -139,7 +139,7 @@ tc.verifyEqual(S.n_common_nodes, 108);
 j = jsondecode(fileread(fullfile(in, 'sub-01', 'func', ...
     'sub-01_task-rest_space-IXI549Space_res-3_desc-grad1Atlasatlas_connectivity.json')));
 [~, gn, ge] = fileparts(g);
-tc.verifyEqual(j.GroupMask, ['bids:seecat:group/masks/' gn ge]);
+tc.verifyEqual(j.GroupMask, ['bids::group/masks/' gn ge]);
 end
 
 function testMaskAsGiven(tc)

@@ -42,7 +42,7 @@ tc.verifyNumElements(tsv, 1);
 txt = fileread(fullfile(tsv.folder, tsv.name));
 tc.verifySubstring(txt, sprintf('unit\tstatus\tseconds\tmessage\tvalue\tlabel'));
 tc.verifySubstring(txt, sprintf('u2\tok\t'));
-tc.verifyFalse(exist(fullfile(cfg.work_dir, 'demo', 'u1'), 'dir') == 7);   % keep_work false
+tc.verifyFalse(exist(demoWork(cfg, 'u1'), 'dir') == 7);   % keep_work false
 tc.verifyEqual(calls(cfg, 'u1'), {'step1'; 'step2'});
 end
 
@@ -69,7 +69,7 @@ cfg.fail_units = {'u2'};
 S = quiet(@() seecat.run(cfg));
 tc.verifyEqual(S.status, {'ok'; 'failed'; 'ok'});
 tc.verifySubstring(S.message{2}, 'Unit u2 failed on purpose');
-tc.verifyTrue(exist(fullfile(cfg.work_dir, 'demo', 'u2', 'step1.done.mat'), 'file') == 2);
+tc.verifyTrue(exist(fullfile(demoWork(cfg,'u2'),'step1.done.mat'), 'file') == 2);
 log = dir(fullfile(cfg.output_dir, 'logs', 'demo_*', 'u2.log'));
 tc.verifySubstring(fileread(fullfile(log.folder, log.name)), 'run_unit>step2');   % stack kept (any MATLAB language)
 % Fix the cause: u2 resumes at step 2. fail_units is part of the options,
@@ -193,6 +193,26 @@ function cfg = demoCfg(tc)
 cfg = seecat.config('demo');
 cfg.output_dir = tc.TestData.out;
 cfg.work_dir = fullfile(fileparts(tc.TestData.out), 'seecat_work');
+end
+
+function d = demoWork(cfg,id)
+[~,key] = seecat.util.canonical_path(cfg.output_dir);
+d = fullfile(cfg.work_dir,seecat.util.hash(key),'demo',id);
+end
+
+function testOutputsIsolateSharedWork(tc)
+cfg = demoCfg(tc);
+cfg.keep_work = true;
+quiet(@() seecat.run(cfg));
+first = demoWork(cfg,'u1');
+sentinel = fullfile(first,'keep.txt');
+fclose(fopen(sentinel,'w'));
+cfg.output_dir = fullfile(fileparts(cfg.output_dir),'other');
+cfg.keep_work = false;
+S = quiet(@() seecat.run(cfg));
+tc.verifyEqual(S.status,{'ok';'ok';'ok'});
+tc.verifyTrue(isfile(sentinel));
+tc.verifyFalse(isfolder(demoWork(cfg,'u1')));
 end
 
 function f = derivs(cfg)

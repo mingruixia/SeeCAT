@@ -14,7 +14,8 @@ if ~endsWith(file, '.gz', 'IgnoreCase', true)
     V.private = [];
     return
 end
-b = headBytes(file, 544);
+b = seecat.io.header_bytes(file,544);
+if numel(b) < 352, error('SeeCAT:read','Truncated NIfTI header: %s',file); end
 tmp = [tempname '.nii'];
 c = onCleanup(@() deleteIf(tmp));
 fid = fopen(tmp, 'w');
@@ -30,28 +31,11 @@ function b = noExtension(b)
 % as the extensions are not in the copy
 le = typecast(b(1:4), 'int32');
 if any(le == [540 swapbytes(int32(540))])          % NIfTI-2
+    if numel(b)<544, error('SeeCAT:read','Truncated NIfTI-2 header.'); end
     b(541:544) = 0;
 else
     b = b(1:352);
     b(349:352) = 0;
-end
-end
-
-function b = headBytes(file, n)
-% The first N unpacked bytes of a .gz file as uint8
-s = java.util.zip.GZIPInputStream(java.io.FileInputStream(file));
-c = onCleanup(@() s.close());
-b = zeros(1, n, 'uint8');
-for k = 1:n
-    x = s.read();
-    if x < 0
-        b = b(1:k - 1);
-        break
-    end
-    b(k) = x;
-end
-if numel(b) < 352
-    error('SeeCAT:read', 'Not a NIfTI file: %s', file);
 end
 end
 

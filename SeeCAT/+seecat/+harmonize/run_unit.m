@@ -19,6 +19,10 @@ function result = run_unit(unit, cfg, log)
 % A site effect check (share of voxels with a site effect at p < 0.05,
 % F test adjusted for the kept effects) is written before and after.
 
+if strcmp(cfg.method,'dered')
+    result = seecat.harmonize.dered_run(unit,cfg,log);
+    return
+end
 maps = unit.maps;
 for d = unit.dropped(:)'
     log('dropped %s', d{1});
@@ -27,14 +31,14 @@ end
 hdr = V(1);
 hdr.n = [1 1];
 n = height(maps);
-mask = analysisMask(cfg.mask, hdr) & all(Y ~= 0 & isfinite(Y), 4);
+mask = seecat.harmonize.analysis_mask(cfg.mask, hdr) & all(Y ~= 0 & isfinite(Y), 4);
 Y = reshape(Y, [], n)';
 Y = double(Y(:, mask(:)));
 site = cellstr(string(maps.(cfg.site)));
 [sites, ~, sid] = unique(site);
 log('%d maps, %d voxels, %d sites (%s)', n, nnz(mask), numel(sites), ...
     strjoin(cellfun(@(s, c) sprintf('%s: %d', s, c), sites(:), num2cell(accumarray(sid, 1)), 'UniformOutput', false), ', '));
-[mod, names] = keptEffects(maps, cfg);
+[mod, names] = seecat.harmonize.kept_effects(maps, cfg);
 if ~isempty(names)
     log('kept effects: %s', strjoin(names, ', '));
 end
@@ -42,7 +46,7 @@ end
 before = siteEffect(Y, sid, mod);
 note = '';
 small = min(accumarray(sid, 1));
-if small < 20 && ~any(strcmp(cfg.method, {'combat_mean', 'lm'}))
+if small < 20 && any(strcmp(cfg.method, {'combat','combat_nonparam','combat_noeb','combat_gam','covbat'}))
     note = sprintf(['The smallest site has %d maps. With small sites, ComBat''s per-site variance ' ...
         'adjustment can make later tests of the kept covariates too liberal (Nygaard et al. 2016, ' ...
         'Biostatistics 17:29-39); consider combat_mean or lm, or adding site as a covariate in ' ...
@@ -70,6 +74,12 @@ switch cfg.method
         opt.pct_var = cfg.covbat_var;
         [H, info] = seecat.harmonize.covbat(Y, site, mod, opt);
         log('covbat: %d components, %.0f%% of the residual variance', info.components, 100 * info.variance_explained);
+    case 'ica_dp'
+        [H, info] = seecat.harmonize.icadp(Y,site,maps{:,cfg.ica_loadings},mod, ...
+            cfg.ica_alpha,cfg.ica_correction);
+        info.loading_columns = cfg.ica_loadings;
+        log('ICA-DP selected %d of %d components, removed rank %d', ...
+            numel(info.selected_components),numel(cfg.ica_loadings),info.removed_rank);
     case 'lm'
         opt.eb = false;
         opt.mean_only = true;
@@ -113,37 +123,17 @@ report.n_voxels = nnz(mask);
 report.dropped = unit.dropped;
 report.site_effect_before = before;
 report.site_effect_after = after;
-report.covbat = info;
+if strcmp(cfg.method,'ica_dp')
+    report.ica_dp = info;
+else
+    report.covbat = info;
+end
 report.note = note;
 rj = fullfile(unit.work_dir, 'report.json');
 seecat.util.write_json(rj, report);
 seecat.util.publish_output(rj, fullfile(out, [unit.id '_report.json']), [], pub);
 result = struct('n_maps', n, 'n_sites', numel(sites), 'n_voxels', nnz(mask), ...
     'site_effect_before', before, 'site_effect_after', after);
-end
-
-function [M, names] = keptEffects(maps, cfg)
-M = zeros(height(maps), 0);
-names = {};
-for c = cfg.covariates(:)'
-    v = maps.(c{1});
-    if isnumeric(v) || islogical(v)
-        M = [M, double(v)]; %#ok<AGROW>
-        names{end+1} = c{1}; %#ok<AGROW>
-    else
-        v = string(v);
-        lv = unique(v);
-        for j = 2:numel(lv)
-            M = [M, double(v == lv(j))]; %#ok<AGROW>
-            names{end+1} = sprintf('%s_%s', c{1}, lv(j)); %#ok<AGROW>
-        end
-    end
-end
-for c = cfg.nonlinear(:)'
-    B = seecat.harmonize.spline_basis(double(maps.(c{1})), cfg.spline_df);
-    M = [M, B]; %#ok<AGROW>
-    names = [names, arrayfun(@(j) sprintf('%s_ns%d', c{1}, j), 1:size(B, 2), 'UniformOutput', false)]; %#ok<AGROW>
-end
 end
 
 function share = siteEffect(Y, sid, mod)
@@ -155,25 +145,11 @@ r0 = Y - X0 * (X0 \ Y);
 r1 = Y - X1 * (X1 \ Y);
 df1 = rank(X1) - rank(X0);
 df2 = n - rank(X1);
+if df1 <= 0 || df2 <= 0
+    share = NaN;     % the adjusted site test is not estimable
+    return
+end
 F = ((sum(r0 .^ 2) - sum(r1 .^ 2)) / df1) ./ (sum(r1 .^ 2) / df2);
-p = 1 - spm_Fcdf(F, [df1 df2]);
+p = seecat.stat.f_tail(F,df1,df2);
 share = mean(p < 0.05);
-end
-
-function m = analysisMask(spec, hdr)
-switch spec
-    case 'brain'
-        m = true(hdr.dim);
-    case 'gm'
-        vox = mean(sqrt(sum(hdr.mat(1:3, 1:3) .^ 2)));
-        res = 3;
-        if abs(vox - 2) < abs(vox - 3)
-            res = 2;
-        end
-        here = fileparts(fileparts(fileparts(mfilename('fullpath'))));
-        m = seecat.io.read_nii(fullfile(here, 'templates', sprintf('tpl-IXI549Space_res-%d_label-GM_mask.nii', res)), ...
-            'Ref', hdr, 'Interp', 0) > 0;
-    otherwise
-        m = seecat.io.read_nii(spec, 'Ref', hdr, 'Interp', 0) > 0;
-end
 end

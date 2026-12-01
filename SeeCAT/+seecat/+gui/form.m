@@ -1,4 +1,4 @@
-function H = form(parent, F, cfg, advanced, onHelp)
+function H = form(parent, F, cfg, advanced, onHelp, onSections)
 % FORM  Controls for a pipeline's form description, filled from CFG.
 %   H = seecat.gui.form(parent, seecat.prep.gui(), cfg, showAdvanced, @(f) ...)
 %   cfg = H.get(cfg)          % read the controls back into a config
@@ -20,25 +20,41 @@ end
 if nargin < 5
     onHelp = @(f) [];
 end
+if nargin < 6
+    onSections = @(names) [];
+end
 T = seecat.gui.theme();
 F = F(advanced | ~[F.advanced]);
 secs = unique({F.section}, 'stable');
+hasAnalyze = isfield(cfg,'pipeline') && strcmp(cfg.pipeline,'harmonize');
+if hasAnalyze
+    beforeModel = find(strcmp(secs,'Model'),1);
+    secs = [secs(1:beforeModel-1),{'Analyze'},secs(beforeModel:end)];
+end
 pad = [16 14 16 14];                              % left bottom right top
 parent.Scrollable = 'on';
 content = uipanel(parent, 'BorderType', 'none', 'BackgroundColor', T.page);
 g = uigridlayout(content, [numel(secs) 1], 'Padding', pad, 'RowSpacing', 12, 'BackgroundColor', T.page);
 ctl = cell(numel(F), 1);
 heights = zeros(1, numel(secs));
+cards = gobjects(size(heights));
 for s = 1:numel(secs)
     k = find(strcmp({F.section}, secs{s}));
     rows = [22, arrayfun(@(i) rowHeight(F(i)), k)];
+    if strcmp(secs{s},'Analyze'), rows = [22 245]; end
     card = uigridlayout(g, [1 1], 'Padding', [1 1 1 1], 'BackgroundColor', T.border);   % 1 px outline
+    cards(s) = card;
     cg = uigridlayout(card, [numel(rows) 3], 'ColumnWidth', {T.label, '1x', 18}, ...
         'RowHeight', num2cell(rows), 'RowSpacing', 6, 'ColumnSpacing', 10, ...
         'Padding', [14 12 12 10], 'BackgroundColor', T.panel);
     h = uilabel(cg, 'Text', secs{s}, 'FontSize', T.size.card, 'FontWeight', 'bold', 'FontColor', T.text);
     h.Layout.Row = 1;
     h.Layout.Column = [1 3];
+    if strcmp(secs{s},'Analyze')
+        [previewPanel,resetPreview] = seecat.harmonize.analyze_panel(cg,@readPreview,T);
+        previewPanel.Layout.Row = 2;
+        previewPanel.Layout.Column = [1 3];
+    end
     for r = 1:numel(k)
         f = F(k(r));
         ctl{k(r)} = makeRow(cg, f, getPath(cfg, f.path), r + 1, T, @() onHelp(f));
@@ -79,16 +95,72 @@ for iDir = find(arrayfun(@(x) isfield(x, 'scan') && ~isempty(x.scan), F))
     showDataset(d, F(iDir).scan, sel, false);
 end
 total = pad(2) + pad(4) + sum(heights) + g.RowSpacing * (numel(heights) - 1);
+baseHeights = heights;
+mode = find(strcmp({F.path}, 'dered_mode'), 1);
+method = find(strcmp({F.path}, 'method'), 1);
+if ~isempty(mode)
+    for idx = [method mode]
+        old = ctl{idx}.ValueChangedFcn;
+        ctl{idx}.ValueChangedFcn = @(s,e) both(old, @updateSections, s, e);
+    end
+    updateSections();
+end
+if hasAnalyze
+    % An edit invalidates the snapshot; controls within Analyze only choose its display.
+    inputs = findall(content,'-property','ValueChangedFcn');
+    for k = 1:numel(inputs)
+        node = inputs(k);
+        while ~isempty(node) && ~isequal(node,content) && ~isequal(node,previewPanel)
+            node = node.Parent;
+        end
+        if isequal(node,previewPanel), continue, end
+        old = inputs(k).ValueChangedFcn;
+        if isa(old,'function_handle')
+            inputs(k).ValueChangedFcn = @(s,e) both(old,resetPreview,s,e);
+        end
+    end
+end
 parent.AutoResizeChildren = 'off';               % otherwise SizeChangedFcn never runs
 parent.SizeChangedFcn = @(~, ~) fit();
 drawnow;                                          % the panel gets its size from the layout
 fit();
 H.get = @readBack;
 H.fields = F;
-H.sections = secs;
+H.sections = secs(heights > 0);
+H.visibleSections = @visibleSections;
 H.scrollTo = @scrollTo;
 H.fit = @fit;                                     % after the window has its final size
 H.grid = g;
+
+    function names = visibleSections()
+        names = secs(heights > 0);
+    end
+
+    function updateSections()
+        dered = strcmp(ctl{method}.Value, 'dered');
+        train = strcmp(ctl{mode}.Value, 'train');
+        active = ~startsWith(secs, 'DeRed') | ...
+            (dered & (strcmp(secs,'DeRed') | (train & strcmp(secs,'DeRed training')) | ...
+            (~train & strcmp(secs,'DeRed existing model'))));
+        heights = baseHeights .* active;
+        for cidx = 1:numel(cards)
+            cards(cidx).Visible = active(cidx);
+        end
+        g.RowHeight = num2cell(heights);
+        total = pad(2) + pad(4) + sum(heights) + g.RowSpacing * (numel(heights)-1);
+        fit();
+        onSections(secs(active));
+    end
+
+    function snapshot = readPreview()
+        snapshot = cfg;
+        keys = {'input_dir','maps','site','participants','subjects','sessions','runs','task', ...
+            'mask','covariates','nonlinear','spline_df','qc_exclusions'};
+        for j = find(ismember({F.path},keys))
+            key = F(j).path;
+            snapshot.(key) = readControl(F(j),ctl{j},snapshot.(key));
+        end
+    end
 
     function cfg = readBack(cfg)
         for k2 = 1:numel(F)
@@ -318,7 +390,10 @@ if strcmp(kind, 'folder')
     end
 else
     [f, p] = uigetfile('*.*');
-    if ~isequal(f, 0), c.Value = fullfile(p, f); end
+    if ~isequal(f, 0)
+        c.Value = fullfile(p, f);
+        if ~isempty(c.ValueChangedFcn), c.ValueChangedFcn(c, []); end
+    end
 end
 end
 

@@ -36,7 +36,7 @@ for f = fieldnames(def)'
     if ~isfield(opt, f{1}), opt.(f{1}) = def.(f{1}); end
 end
 Y = double(Y);
-[n, V] = size(Y);
+n = size(Y,1);
 [lv, ~, b] = unique(cellstr(string(batch)), 'sorted');
 nb = numel(lv);
 if nb < 2
@@ -74,11 +74,15 @@ else
     r = b == refLevel;
     vp = mean((Y(r, :) - X(r, :) * B) .^ 2, 1);
 end
-vp(vp == 0) = median(vp(vp ~= 0));
+% Features without identifiable residual scale must not contribute to EB priors.
+tol = max(size(X))*eps(max(abs(Y),[],1));
+active = sqrt(vp) > tol & (max(Y,[],1)-min(Y,[],1)) > tol;
+if any(~isfinite(Y(:))), error('SeeCAT:harmonize','ComBat needs finite features.'); end
 tmp = X;
 tmp(:, 1:nb) = 0;
 modMean = tmp * B;
-s = (Y - stand - modMean) ./ sqrt(vp);
+s = (Y(:,active) - stand(:,active) - modMean(:,active)) ./ sqrt(vp(active));
+V = nnz(active);
 
 % site location and scale per feature
 gh = (Xb' * Xb) \ (Xb' * s);                      % nb x V
@@ -95,7 +99,7 @@ t2 = var(gh, 0, 2);
 gs = gh;
 ds = dh;
 skipped = {};
-if opt.eb
+if opt.eb && V > 0
     for i = 1:nb
         si = s(b == i, :);
         v2 = var(dh(i, :));
@@ -131,7 +135,11 @@ for i = 1:nb
     k = b == i;
     Yh(k, :) = (s(k, :) - Xb(k, :) * gs) ./ sqrt(ds(i, :));
 end
-Yh = Yh .* sqrt(vp) + stand + modMean;
+adjusted = Yh .* sqrt(vp(active)) + stand(:,active) + modMean(:,active);
+Yh = Y;
+Yh(:,active) = adjusted;
+gs = expand(gs,active,0); gh = expand(gh,active,0);
+ds = expand(ds,active,1); dh = expand(dh,active,1);
 if ~isempty(refLevel)
     Yh(b == refLevel, :) = Y(b == refLevel, :);
 end
@@ -140,7 +148,12 @@ if ~all(isfinite(Yh(:)))
         nnz(~isfinite(Yh)), numel(Yh));
 end
 est = struct('sites', {lv}, 'gamma_star', gs, 'delta_star', ds, 'gamma_hat', gh, 'delta_hat', dh, ...
-    'var_pooled', vp, 'stand_mean', grand, 'mod_mean', modMean, 'beta', B, 'eb_skipped', {skipped});
+    'var_pooled', vp, 'stand_mean', grand, 'mod_mean', modMean, 'beta', B, 'preserved', ~active, 'eb_skipped', {skipped});
+end
+
+function values = expand(part,active,neutral)
+values = repmat(neutral,size(part,1),numel(active));
+values(:,active) = part;
 end
 
 function [g, d] = itSol(sd, gh, dh, gbar, t2, a, b)

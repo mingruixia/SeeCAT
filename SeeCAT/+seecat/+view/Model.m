@@ -486,7 +486,7 @@ v = v(:)';
 if s.type == 'T'
     p = spm_Tcdf(-v, s.df(2));
 else
-    p = 1 - spm_Fcdf(v, s.df);
+    p = seecat.stat.f_tail(v,s.df(1),s.df(2));
 end
 c = struct('type', lower(s.type), 'df', s.df, 'stat', v, 'p', max(p, realmin));
 end

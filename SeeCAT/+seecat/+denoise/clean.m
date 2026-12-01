@@ -17,8 +17,9 @@ function [E, info] = clean(Y, R, opt)
 %      filter;
 %   3. the model is fitted on good frames only; residuals are returned for
 %      every frame.
-% E has the class of Y and zero mean over good frames. INFO has the rank
-% of the model, the number of good frames and the degrees of freedom left.
+% E has the class of Y and zero mean over good frames. INFO.dof is the
+% good-frame count minus design rank. INFO.residual_rank counts independent
+% directions left by filtering, interpolation and regression on good frames.
 
 T = size(Y, 1);
 bad = false(T, 1);
@@ -52,7 +53,31 @@ if nnz(good) - k < minDof
         '(at least %d needed). Exclude this run, or use fewer regressors.'], ...
         nnz(good), k, nnz(good) - k, minDof);
 end
-pX = pinv(X(good, :));
+Xg = X(good,:);
+pX = pinv(Xg);
+nominal = nnz(good)-k;
+residualRank = nominal;
+if filtering
+    % Map independent good-frame samples through the SAME censor interpolation,
+    % padded FFT, row selection and nuisance regression as the data.
+    op = zeros(T,nnz(good));
+    op(good,:) = eye(nnz(good));
+    if any(bad)
+        op = seecat.denoise.interpolate(op,bad,opt.tr,opt.interp,fmax);
+    end
+    op = seecat.denoise.bandpass(op,opt.tr,opt.band);
+    op = op(good,:);
+    residual = op - Xg*(pX*op);
+    tol = max(size(op))*eps(max(1,norm(op,'fro')));
+    residualRank = rank(residual,tol);
+    if residualRank == 0
+        error('SeeCAT:denoise','The band and confounds leave no independent residual time course. Widen the band or reduce the regressors.');
+    elseif residualRank < minDof
+        error('SeeCAT:denoise',['Filtering and regression leave %d independent residual dimensions ' ...
+            '(at least %d needed). Widen the band or reduce the regressors.'],residualRank,minDof);
+    end
+    clear op residual
+end
 
 E = zeros(size(Y), 'like', Y);
 block = 5000;
@@ -68,5 +93,5 @@ for v0 = 1:block:size(Y, 2)
     e = y - X * (pX * y(good, :));
     E(:, v) = cast(e - mean(e(good, :), 1), 'like', Y);
 end
-info = struct('n_regressors', k, 'n_good', nnz(good), 'dof', nnz(good) - k);
+info = struct('n_regressors', k, 'n_good', nnz(good), 'dof', nominal, 'residual_rank', residualRank);
 end

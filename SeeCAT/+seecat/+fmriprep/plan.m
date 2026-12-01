@@ -82,7 +82,7 @@ end
 if ~isempty(msgs)
     raise(msgs);
 end
-seecat.bids.write_description(cfg.output_dir, L.root);
+seecat.bids.write_description(cfg.output_dir, L.root, 'fmriprep');
 end
 
 function p = sibling(L, b, change, ext)

@@ -30,9 +30,9 @@ end
 function testDenoisesWithOwnFlagsAndDropsNonSteadyState(tc)
 cfg = baseCfg(tc);
 S = quiet(@() seecat.run(cfg));
-tc.verifyEqual(S.status, {'ok'; 'ok'});
+tc.assertEqual(S.status, {'ok'; 'ok'},strjoin(S.message,newline));
 tc.verifyEqual(S.dummy_scans, [2; 2]);
-tc.verifyEqual(S.n_frames, [58; 58]);
+tc.verifyEqual(S.n_frames, [126; 126]);
 tc.verifyEqual(S.n_flagged, [4; 4]);              % FD spike at frame 30 -> 29..32
 out = fullfile(tc.TestData.root, 'derivatives', 'seecat', 'sub-01', 'func');   % default: next to fmriprep
 stem = 'sub-01_task-rest_space-MNI152NLin2009cAsym_';
@@ -41,12 +41,12 @@ for f = {[stem 'desc-denoised_bold.nii.gz'], [stem 'desc-denoisedSm6_bold.nii.gz
     tc.verifyTrue(exist(fullfile(out, f{1}), 'file') == 2, f{1});
 end
 T = seecat.io.read_tsv(fullfile(out, 'sub-01_task-rest_desc-confounds_timeseries.tsv'));
-tc.verifyEqual(height(T), 58);
+tc.verifyEqual(height(T), 126);
 tc.verifyEqual(find(T.censor)', 27:30);            % frames 29..32 of the original run
 tc.verifyFalse(any(contains(T.Properties.VariableNames, 'non_steady_state')));
 tc.verifyFalse(ismember('motion_outlier00', T.Properties.VariableNames));   % fMRIPrep's flags replaced
 Y = seecat.io.read_nii(fullfile(out, [stem 'desc-denoised_bold.nii.gz']));
-tc.verifySize(Y, [8 8 8 58]);
+tc.verifySize(Y, [8 8 8 126]);
 j = jsondecode(fileread(fullfile(out, [stem 'desc-denoised_bold.json'])));
 tc.verifyEqual(j.NonSteadyStateVolumesDropped, 2);
 tc.verifyEqual(j.RepetitionTime, 2);
@@ -59,7 +59,17 @@ cfg.dummy_scans = 5;
 cfg.subjects = {'02'};
 S = quiet(@() seecat.run(cfg));
 tc.verifyEqual(S.dummy_scans, 5);
-tc.verifyEqual(S.n_frames, 55);
+tc.verifyEqual(S.n_frames, 123);
+end
+
+function testBandExhaustedStopsBeforeExport(tc)
+cfg = baseCfg(tc);
+cfg.fmriprep_dir = fullfile(tc.TestData.root,'short','fmriprep');
+makeRun(cfg.fmriprep_dir,'01','timeseries','confounds_timeseries',60);
+S = quiet(@() seecat.run(cfg));
+tc.assertEqual(S.status,{'failed'});
+tc.verifySubstring(S.message{1},'no independent residual time course');
+tc.verifyEmpty(dir(fullfile(tc.TestData.root,'short','seecat','**','*desc-denoised_bold.nii.gz')));
 end
 
 function testSelectionProblemsAreReported(tc)
@@ -123,13 +133,13 @@ cfg = seecat.config('fmriprep');
 cfg.fmriprep_dir = tc.TestData.fp;
 end
 
-function makeRun(fp, sub, suffix, style)
-% A fMRIPrep-like run: 60 frames, 2 non-steady-state, an FD spike at 30
+function makeRun(fp, sub, suffix, style, nT)
+% Allow enough passband dimensions for Friston24 in the success cases.
+if nargin < 5, nT = 128; end
 rng(str2double(sub));
 d = fullfile(fp, ['sub-' sub], 'func');
 mkdir(d);
 stem = fullfile(d, ['sub-' sub '_task-rest']);
-nT = 60;
 M = [-2 0 0 8; 0 2 0 -8; 0 0 2 -8; 0 0 0 1];
 V = struct('dim', [8 8 8], 'mat', M);
 Y = 1000 + 10 * randn(8, 8, 8, nT);

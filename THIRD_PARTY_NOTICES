@@ -158,3 +158,6 @@ Credit:  Ashburner J, Friston KJ. Unified segmentation. NeuroImage
   http://www.neuromorphometrics.com/, under the terms that come with SPM).
 - BrainNet Viewer 2.0 (optional): https://www.nitrc.org/projects/bnv/
   AAL and Brodmann labels are read from its installation.
+
+DeRed network architecture: Copyright (c) 2021 DezhengTian, MIT.
+See SeeCAT/+seecat/+harmonize/dered/LICENSE for the full license.

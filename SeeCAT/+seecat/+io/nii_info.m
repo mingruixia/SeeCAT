@@ -14,11 +14,13 @@ function h = nii_info(file)
 if ~exist(file, 'file')
     error('SeeCAT:read', 'File not found: %s', file);
 end
-b = headBytes(file, 544);
+b = seecat.io.header_bytes(file,544);
+if numel(b) < 348, error('SeeCAT:read','Truncated NIfTI header: %s',file); end
 le = typecast(b(1:4), 'int32');
 nifti2 = any(le == [540 swapbytes(int32(540))]);
 swap = ~any(le == [348 540]);
 if nifti2
+    if numel(b)<540, error('SeeCAT:read','Truncated NIfTI-2 header.'); end
     dim = num(b, 17, 8, 'int64', swap);
     pix = num(b, 105, 8, 'double', swap);
     units = double(num(b, 501, 1, 'int32', swap));
@@ -56,29 +58,4 @@ v = typecast(b(at:at + n * w - 1), cls);
 if swap
     v = swapbytes(v);
 end
-end
-
-function b = headBytes(file, n)
-% The first N bytes as uint8 (fewer if the file is shorter)
-if endsWith(file, '.gz', 'IgnoreCase', true)
-    s = java.util.zip.GZIPInputStream(java.io.FileInputStream(file));
-    c = onCleanup(@() s.close()); %#ok<NASGU>
-    b = zeros(1, n, 'uint8');
-    for k = 1:n
-        x = s.read();
-        if x < 0
-            b = b(1:k - 1);
-            break
-        end
-        b(k) = x;
-    end
-else
-    fid = fopen(file, 'r');
-    b = fread(fid, n, '*uint8')';
-    fclose(fid);
-end
-if numel(b) < 348
-    error('SeeCAT:read', 'Not a NIfTI file: %s', file);
-end
-b(end+1:n) = 0;
 end

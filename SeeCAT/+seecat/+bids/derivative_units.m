@@ -78,6 +78,7 @@ end
 if ~isempty(msgs)
     raise(msgs);
 end
+seecat.bids.write_description(cfg.output_dir,cfg.input_dir,'seecat');
 end
 
 function p = find1(L, e, change, suffix, ext)

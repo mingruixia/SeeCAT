@@ -9,7 +9,7 @@ function ctx = run_step(ctx, name, fn, opt, log)
 % After a successful step, the fields the step added or changed are saved
 % to <work_dir>/<name>.done.mat with a key made from NAME, OPT, the whole
 % ctx before the step, the sizes and dates of the files in ctx.files, and
-% the source code of FN (so a changed step runs again after an update).
+% the computing environment, SeeCAT code, templates and step dependencies.
 % The step is skipped when the key matches and every file it produced
 % exists; its saved changes are then applied to ctx. A changed option, a
 % different ctx or a re-made input file therefore re-runs the step and,
@@ -21,8 +21,13 @@ function ctx = run_step(ctx, name, fn, opt, log)
 if nargin < 5 || isempty(log)
     log = @(varargin) [];
 end
+if isfield(ctx,'code_hash')
+    codeHash = ctx.code_hash;
+else
+    codeHash = seecat.util.code_fingerprint();
+end
 done = fullfile(ctx.work_dir, [name '.done.mat']);
-key = seecat.util.hash({name, opt, ctx, fileSignature(ctx.files), codeSignature(fn)});
+key = seecat.util.hash({name, opt, ctx, codeHash, fileSignature(ctx.files), codeSignature(fn)});
 
 if exist(done, 'file')
     s = load(done);
@@ -115,5 +120,21 @@ sig = '';
 info = functions(fn);
 if isfield(info, 'file') && ~isempty(info.file) && exist(info.file, 'file')
     sig = seecat.util.hash(fileread(info.file));
+    package = fileparts(fileparts(mfilename('fullpath')));
+    if ~startsWith(info.file,[package filesep])
+        % The package is already covered by codeHash. Follow only external
+        % dependencies recursively, avoiding repeated scans of SeeCAT and SPM.
+        deps = {info.file};
+        i = 1;
+        while i <= numel(deps)
+            direct = matlab.codetools.requiredFilesAndProducts(deps{i},'toponly');
+            external = direct(~startsWith(direct,[package filesep]));
+            deps = [deps;setdiff(external(:),deps)]; %#ok<AGROW>
+            i = i+1;
+        end
+        deps = sort(deps);
+        hashes = cellfun(@seecat.util.file_md5,deps,'UniformOutput',false);
+        sig = seecat.util.hash({deps,hashes});
+    end
 end
 end

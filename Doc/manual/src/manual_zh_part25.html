@@ -159,7 +159,28 @@ group/gradientsVox4/gradientsVox4_lambdas.tsv     每个 run 的特征值、解�
 </table>
 <p>各种 ComBat 的结果与 neuroCombat 一致。可以指定一个<b>参考中心</b>保持不变，其他中心向它校正。之后要检验的效应都必须列在要保留的协变量中；否则，在其中心间分布不同的部分，会和中心效应一起被去掉。日志和 <code>group/harmonize&lt;label&gt;_&lt;maps&gt;_&lt;hash&gt;/…_report.json</code>（hash 用于区分不同的图选择）给出校正前后存在中心效应（F 检验 p &lt; 0.05，控制保留的效应）的体素比例。</p>
 <div class="warn"><b>中心样本较小时。</b><code>combat</code>、<code>combat_nonparam</code>、<code>combat_noeb</code>、<code>combat_gam</code> 和 <code>covbat</code> 的尺度（方差）校正会用每个中心自己的标准差去除该中心的残差。每个中心人数少时，这些估计噪声很大，校正后的数据看起来比实际变异更小，后续对保留协变量的检验因而偏于宽松（Nygaard et al. 2016）。在实例 B 中（3 个中心各 10 人，年龄为模拟值），对 ComBat 校正后的 VBM 图做灰质–年龄回归，得到 3 个实际并不存在的簇；用 <code>combat_mean</code>、<code>lm</code>，或不做校正而把中心作为协变量，都没有簇。每个中心少于约 20 人时，SeeCAT 会在日志和报告中给出警告。此时建议使用 <code>combat_mean</code> 或 <code>lm</code>，或不做校正、在 Statistics 中把中心列作为协变量；报告结果前请与未校正的结果对照。</div>
-{{PARAMS harmonize Input|Model|Output}}
+<h4>Analyze：校正前的中心差异</h4>
+<p>在 Input 中选择每名独立被试的一张已配准三维 NIfTI 图，并指定 <code>participants.tsv</code> 中的中心列。点击 Input 与 Model 之间的 <b>Analyze</b>。软件逐体素检验各中心的均值是否相等，将 Site 作为分类因子，并调整 Model 中选择的连续、分类及样条协变量。输入筛选、QC 排除和掩膜同样生效。若同一被试选中多张图，或中心与协变量完全混杂，界面会提示调整选择。仅检验每张图均为有限非零值、且拟合后有残差变异的体素。</p>
+<p>表格列出未校正 p &lt; 0.05、0.01、0.001，BH 校正 FDR q &lt; 0.05，以及体素级 FWE p &lt; 0.05 的显著体素数。FWE 沿用 Statistics 的 SPM 阈值，根据残差平滑度及搜索体积计算；无法估计空间平滑度时，按有效检验体素数做 Bonferroni 校正，并在表中标明。选择阈值后点击 <b>Viewer</b>，即可查看这批显著体素的 F 值。修改表单后需重新 Analyze。预分析可独立运行。DeRed 单源中心的应用 PNG 本身无法提供此检验所需的多中心三维图像。</p>
+<h4>ICA-DP 被试图校正</h4>
+<p>每名被试选择一张图。将同一次 ICA 分解的被试载荷按 participant_id 对齐，作为数值列加入 participants.tsv。选择 ICA-DP，在 ICA loading columns 中列出各成分列名，并指定要保留的协变量。软件逐成分做单因素方差分析，按所选显著性水平和多重比较方法筛选与中心相关的载荷，先从这些载荷中投影去除要保护的线性和样条效应，再从图像中移除剩余载荷张成的子空间。无显著成分时保留掩膜内原值。默认输出标签为 ICADP，高级选项 ICA significance level 和 ICA multiple comparisons 控制筛选。默认以 Bonferroni 将 0.05 除以成分数，控制所有成分的家族错误率。选择 <code>fdr_bh</code> 使用 Benjamini–Hochberg 方法控制错误发现率，选择 <code>none</code> 则按各成分的原始 p 值判断。组报告记录显著性水平、校正方法、载荷列名、原始和校正后的 p 值、入选成分序号与实际移除的秩。<a href="https://github.com/Yuxing-Hao/ICA-DP_Harmonization">ICA-DP 上游实现与引用</a>。</p>
+<pre>cfg = seecat.config('harmonize');
+cfg.input_dir = derivatives; cfg.maps = struct('desc','PCC','stat','z');
+cfg.method = 'ica_dp'; cfg.ica_loadings = {'IC1','IC2','IC3'};
+cfg.covariates = {'age','sex'}; seecat.run(cfg);</pre>
+<h4>DeRed 配对训练与已有中心模型复用</h4>
+<p>在 Method 中选择 DeRed 后，界面会显示工作流程。首次为某中心建模时选 <b>Train on paired images, then apply</b>，填写训练目录和轮数。已有模型时选 <b>Apply existing model</b>，选择模型 ZIP。多中心分析先确定共同目标中心，再为每个源中心、每个方向分别训练或载入模型。选择安装了 <code>SeeCAT/+seecat/+harmonize/dered/requirements.txt</code> 所列依赖的 Python 3.12 解释器。Maps、被试筛选和协变量留空。</p>
+<p>输入为已配准、强度尺度一致的 8 位 PNG。按宽 × 高，冠状面为 176 × 176，矢状面为 208 × 176，横断面为 176 × 208。训练和应用应使用相同的通道约定；复现论文的相邻切片编码时应使用三通道 PNG。在训练根目录中，<code>SiteA/coronal/z050/P01.png</code> 和 <code>SiteB/coronal/z050/P01.png</code> 表示同一解剖位置的一对图像。旅行被试或人工核实的匹配图像使用共同的配对编号，每个位置至少两对。若数据仅含一个位置，也可省略位置目录。待分析图像另放在应用根目录，如 <code>SiteA/coronal/z050/new01.png</code>。评估校正效果时按被试留出独立验证数据。</p>
+<p>训练从随机初始化开始，拟合两中心各自的中心编码器、脑特征编码器和解码器。SeeCAT 按论文实现四项损失及 Adam 学习率，每轮遍历给定位置，每批两至三对。默认 100 轮是可调起点。训练输出目录中的 <code>dered-model.zip</code> 保存这一映射方向所需的源中心脑编码器、目标中心解码器、各位置的目标平均特征。复用时只需提供待校正源图像。原 HUH 至 ATV 样例仍可使用其权重目录和 ATV 参考图像。<a href="https://doi.org/10.1016/j.neuroimage.2022.119297">原始论文</a> · <a href="https://github.com/DezhengTian/DeRed-Harmonization">公开网络与示例权重</a>。</p>
+<pre>cfg = seecat.config('harmonize'); cfg.method = 'dered';
+cfg.dered_python = pythonExecutable; cfg.dered_orientation = 'coronal';
+cfg.dered_source = 'SiteA'; cfg.dered_target = 'SiteB'; cfg.input_dir = applicationRoot;
+cfg.dered_mode = 'train'; cfg.dered_training_dir = pairedRoot; seecat.run(cfg);
+% 将训练好的模型用于另一批数据
+cfg.dered_mode = 'reuse'; cfg.dered_bundle = savedModelZip;
+cfg.dered_training_dir = ''; cfg.input_dir = newApplicationRoot; seecat.run(cfg);</pre>
+
+{{PARAMS harmonize Input|Model|DeRed|DeRed training|DeRed existing model|Output}}
 
 <h3>Statistics</h3>
 <p>对被试图做组统计：逐体素一般线性模型、对比和多重比较校正。模型、平滑度估计和随机场理论都与 SPM 一致，因此同一模型的结果与 SPM 结果表相同。</p>
@@ -217,6 +238,7 @@ group/gradientsVox4/gradientsVox4_lambdas.tsv     每个 run 的特征值、解�
 <pre><code>seecat.viewer('group/PCConeSampleHC/PCConeSampleHC_contrast-pos_stat-t_statmap.nii.gz')</code></pre>
 
 <h3>共用选项：去噪、剔除与平滑</h3>
+<p>去噪要求保留帧在混杂回归和所选时间滤波后至少还有 10 个独立残差维度。如果不足，请先核查剔除的帧、通带和回归量数量，再解释连接结果。</p>
 <p>以下选项在 Preprocessing 和 fMRIPrep denoising 中相同。</p>
 {{PARAMS prep Denoising|Censoring|Smoothing}}
 

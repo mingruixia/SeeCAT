@@ -148,11 +148,7 @@ if strcmpi(type, 't')
         p(pos) = spm_Tcdf(-stat(pos), dfVox(2, pos));   % precise upper tail
     end
 else
-    if all(all(dfVox == dfVox(:, 1)))
-        p = 1 - spm_Fcdf(stat, dfVox(:, 1)');
-    else
-        p = 1 - arrayfun(@(i) spm_Fcdf(stat(i), dfVox(:, i)'), 1:numel(stat));
-    end
+    p = seecat.stat.f_tail(stat,dfVox(1,:),dfVox(2,:));
 end
 p = max(p, realmin);
 z = -spm_invNcdf(p);

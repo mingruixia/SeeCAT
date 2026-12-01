@@ -21,18 +21,26 @@ if ~isfield(opt, 'pct_var'), opt.pct_var = 0.95; end
 cb = rmfield(opt, intersect(fieldnames(opt), {'pct_var'}));
 [Yc, est] = seecat.harmonize.combat(Y, batch, mod, cb);
 mu = est.stand_mean + est.mod_mean;
-E = Yc - mu;                                      % residuals after ComBat
+active = ~est.preserved;
+Yh = Yc;
+info = struct('components',0,'variance_explained',0);
+if ~any(active), return, end
+mu = mu(:,active);
+E = Yc(:,active) - mu;                                      % residuals after ComBat
 sd = std(E, 0, 1);
 sd(sd == 0) = 1;
 Ez = E ./ sd;
 [U, S, W] = svd(Ez - mean(Ez, 1), 'econ');
 m = mean(Ez, 1);
 ev = diag(S) .^ 2;
-k = find(cumsum(ev) / sum(ev) >= opt.pct_var, 1);
+if sum(ev) == 0, return, end
+fraction = cumsum(ev)/sum(ev);
+fraction(end) = 1;
+k = find(fraction >= opt.pct_var,1);
 scores = U * S;
 sh = seecat.harmonize.combat(scores(:, 1:k), batch, [], cb);
 Ez2 = m + sh * W(:, 1:k)' + scores(:, k+1:end) * W(:, k+1:end)';
-Yh = Ez2 .* sd + mu;
+Yh(:,active) = Ez2 .* sd + mu;
 if isfield(cb, 'ref') && ~isempty(cb.ref)          % exactly unchanged (not just up to rounding)
     r = strcmp(cellstr(string(batch)), char(string(cb.ref)));
     Yh(r, :) = Y(r, :);

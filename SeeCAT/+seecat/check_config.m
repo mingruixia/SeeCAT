@@ -28,6 +28,10 @@ for i = 1:size(spec, 1)
     end
 end
 
+if isequal(cfg.pipeline,'harmonize') && isfield(cfg,'method') && ~strcmp(cfg.method,'dered') && ...
+        isfield(cfg,'maps') && isstruct(cfg.maps) && isempty(fieldnames(cfg.maps))
+    msgs{end+1} = 'maps needs at least one entity selector.';
+end
 if ~isempty(msgs)
     error('SeeCAT:config', 'Invalid %s configuration:\n  - %s', cfg.pipeline, strjoin(msgs, '\n  - '));
 end

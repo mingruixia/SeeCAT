@@ -13,6 +13,7 @@ function result = run_unit(unit, cfg, log)
 % folder except the confounds table and the SeeCAT outputs.
 
 ctx.work_dir = unit.work_dir;
+if isfield(unit,'code_hash'), ctx.code_hash = unit.code_hash; end
 ctx.id = unit.id;
 ctx.tr = unit.tr;
 ctx.files = struct('wbold', unit.bold, 'mask_brain', unit.mask, 'confounds_src', unit.confounds);

@@ -80,6 +80,23 @@ A = (A + A') / 2;                                 % exact symmetry for eigs
 
 % 3. diffusion maps (BrainSpace diffusion_mapping)
 d = sum(A, 2);
+if any(d <= 0) || any(~isfinite(d))
+    error('SeeCAT:gradient','Affinity has a zero-degree or nonfinite node; reduce sparsity or check the inputs.');
+end
+% Traverse dense rows without allocating another nodes-by-nodes matrix.
+seen = false(1,n); seen(1) = true;
+front = 1;
+while ~isempty(front) && ~all(seen)
+    next = false(1,n);
+    for i = front
+        next = next | A(i,:) > 0;
+    end
+    front = find(next & ~seen);
+    seen(front) = true;
+end
+if ~all(seen)
+    error('SeeCAT:gradient','Disconnected affinity graph; check the kernel and sparsity before embedding.');
+end
 if opt.alpha > 0
     d = d .^ -opt.alpha;
     A = A .* d .* d';
@@ -90,9 +107,13 @@ A = A .* d .* d';
     'Tolerance', 1e-10, 'MaxIterations', 1000);
 [l, o] = sort(real(diag(L)), 'descend');
 U = real(U(:, o));
+if any(1-l(2:end) <= 10*eps(cls)) || any(U(:,1)==0)
+    error('SeeCAT:gradient','Diffusion coordinates are numerically singular.');
+end
 psi = U ./ U(:, 1);
 lambda = l(2:end) ./ (1 - l(2:end));
 E = psi(:, 2:end) .* lambda';
+if any(~isfinite(E(:))), error('SeeCAT:gradient','Nonfinite diffusion coordinates.'); end
 [~, im] = max(abs(E), [], 1);
 s = sign(E(sub2ind(size(E), im, 1:k)));
 s(s == 0) = 1;

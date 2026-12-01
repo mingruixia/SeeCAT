@@ -120,6 +120,10 @@ gm = seecat.io.read_nii(fullfile(g.folder, g.name)) > 0;
 tc.verifyEqual(nnz(gm), 48);
 j = jsondecode(fileread(fullfile(g.folder, strrep(g.name, '.nii.gz', '.json'))));
 tc.verifyEqual(j.NumberOfRuns, 2);
+tc.verifyEqual(j.ReferenceMask,j.Sources{1});
+tc.verifyTrue(startsWith(j.ReferenceMask,'bids::sub-01/'));
+sidecar = fullfile(g.folder,strrep(g.name,'.nii.gz','.json'));
+seecat.util.write_json(sidecar,rmfield(j,'ReferenceMask'));
 for s = {'01', '02'}
     z = seecat.io.read_nii(fullfile(in, ['sub-' s{1}], 'func', ...
         ['sub-' s{1} '_task-rest_space-IXI549Space_res-3_desc-degPosBinR0p2_stat-z_connectivity.nii.gz']));
@@ -127,6 +131,10 @@ for s = {'01', '02'}
 end
 S = quiet(@() seecat.run(cfg));
 tc.verifyEqual(S.status, {'skipped'; 'skipped'});
+restored = jsondecode(fileread(sidecar));
+tc.verifyEqual(restored.ReferenceMask,j.ReferenceMask);
+cached = dir(fullfile(g.folder,g.name));
+tc.verifyEqual(cached.datenum,g.datenum);
 % one subject only: another group mask, and the first one is left as it is
 t = g.datenum;
 cfg.subjects = {'01'};
@@ -167,7 +175,7 @@ for s = {'01', '02'}
 end
 j = jsondecode(fileread(fullfile(in, 'sub-01', 'func', ...
     'sub-01_task-rest_space-IXI549Space_res-3_desc-A_stat-z_connectivity.json')));
-tc.verifyEqual(j.GroupMask, ['bids:seecat:group/masks/' g.name]);
+tc.verifyEqual(j.GroupMask, ['bids::group/masks/' g.name]);
 end
 
 function testDegreeMaskAsGiven(tc)

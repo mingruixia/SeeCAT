@@ -1532,12 +1532,12 @@
   "harmonize": [
     {
       "path": "input_dir",
-      "label": "Derivatives folder",
+      "label": "Input folder",
       "section": "Input",
       "advanced": false,
       "widget": "folder",
       "default": "",
-      "help": "The SeeCAT derivatives folder with the per-subject maps to harmonise (output of Seed FC, Degree or Gradients), e.g. D:/study/bids/derivatives/seecat. The harmonised maps are written next to the originals unless Output folder is set.",
+      "help": "The SeeCAT derivatives folder with the per-subject maps to harmonise (output of Seed FC, Degree or Gradients), e.g. D:/study/bids/derivatives/seecat. The harmonised maps are written next to the originals unless Output folder is set. For DeRed choose the PNG data root containing the source site. Use curated slices; BIDS QC exclusions apply only to map methods.",
       "choices": []
     },
     {
@@ -1563,7 +1563,7 @@
     {
       "path": "site",
       "label": "Site column",
-      "section": "Model",
+      "section": "Input",
       "advanced": false,
       "widget": "text",
       "default": "site",
@@ -1577,7 +1577,7 @@
       "advanced": false,
       "widget": "choice",
       "default": "combat",
-      "help": "combat (default): ComBat with parametric empirical Bayes (Johnson et al. 2007; Fortin et al. 2017, 2018). Site differences in the mean and variance of every voxel are removed; the estimates borrow strength across voxels, which helps small sites. Same results as neuroCombat.\ncombat_nonparam: empirical Bayes without assuming a distribution for the site effects; slower (prior from up to 5000 other voxels).\ncombat_noeb: location and scale per voxel without shrinkage; for large sites.\ncombat_mean: site means only, variances left as they are.\ncombat_gam: ComBat with the Nonlinear covariates (e.g. age) kept as natural cubic splines with Spline df degrees of freedom, fitted by least squares; for wide age ranges. In the spirit of ComBat-GAM (Pomponio et al. 2020), but not the same as neuroHarmonize, which fits penalised GAMs and chooses the smoothness itself.\ncovbat: CovBat (Chen et al. 2022): ComBat, then also the site differences in how voxels co-vary are removed.\nlm: linear regression; site means removed with the covariates in the model, no empirical Bayes or scaling.\n\nSmall sites (fewer than about 20 subjects each): the variance adjustment of combat, combat_nonparam, combat_noeb, combat_gam and covbat can make later tests of the kept covariates too liberal (Nygaard et al. 2016). In the manual's example (3 sites of 10, simulated age) a GM-age regression found 3 false clusters after combat and none after combat_mean or lm. Prefer combat_mean or lm for small samples; the log warns.",
+      "help": "ica_dp: dual projection using subject ICA loadings and protected covariates.\ndered: train a site-pair model using matched slices, or reuse a model fitted for these sites. Clear Maps and set the DeRed options.\ncombat (default): ComBat with parametric empirical Bayes (Johnson et al. 2007; Fortin et al. 2017, 2018). Site differences in the mean and variance of every voxel are removed; the estimates borrow strength across voxels, which helps small sites. Same results as neuroCombat.\ncombat_nonparam: empirical Bayes without assuming a distribution for the site effects; slower (prior from up to 5000 other voxels).\ncombat_noeb: location and scale per voxel without shrinkage; for large sites.\ncombat_mean: site means only, variances left as they are.\ncombat_gam: ComBat with the Nonlinear covariates (e.g. age) kept as natural cubic splines with Spline df degrees of freedom, fitted by least squares; for wide age ranges. In the spirit of ComBat-GAM (Pomponio et al. 2020), but not the same as neuroHarmonize, which fits penalised GAMs and chooses the smoothness itself.\ncovbat: CovBat (Chen et al. 2022): ComBat, then also the site differences in how voxels co-vary are removed.\nlm: linear regression; site means removed with the covariates in the model, no empirical Bayes or scaling.\n\nSmall sites (fewer than about 20 subjects each): the variance adjustment of combat, combat_nonparam, combat_noeb, combat_gam and covbat can make later tests of the kept covariates too liberal (Nygaard et al. 2016). In the manual's example (3 sites of 10, simulated age) a GM-age regression found 3 false clusters after combat and none after combat_mean or lm. Prefer combat_mean or lm for small samples; the log warns.",
       "choices": [
         "combat",
         "combat_nonparam",
@@ -1585,7 +1585,9 @@
         "combat_mean",
         "combat_gam",
         "covbat",
-        "lm"
+        "lm",
+        "ica_dp",
+        "dered"
       ]
     },
     {
@@ -1639,6 +1641,137 @@
       "choices": []
     },
     {
+      "path": "ica_loadings",
+      "label": "ICA loading columns",
+      "section": "Model",
+      "advanced": false,
+      "widget": "labels",
+      "default": "",
+      "help": "ICA-DP: numeric subject loadings from a common ICA, one participants.tsv column per component, one map per subject.",
+      "choices": []
+    },
+    {
+      "path": "ica_alpha",
+      "label": "ICA significance level",
+      "section": "Model",
+      "advanced": true,
+      "widget": "number",
+      "default": "0.05",
+      "help": "ICA-DP component selection alpha, strictly between 0 and 1 (default 0.05).",
+      "choices": []
+    },
+    {
+      "path": "ica_correction",
+      "label": "ICA multiple comparisons",
+      "section": "Model",
+      "advanced": true,
+      "widget": "choice",
+      "default": "bonferroni",
+      "help": "Bonferroni controls family-wise error across components. FDR controls the false discovery rate; none uses each raw p-value.",
+      "choices": [
+        "bonferroni",
+        "fdr_bh",
+        "none"
+      ]
+    },
+    {
+      "path": "dered_mode",
+      "label": "Workflow",
+      "section": "DeRed",
+      "advanced": false,
+      "widget": "choice",
+      "default": "reuse",
+      "help": "Train for each source to reference site pair, or reuse its saved model.",
+      "choices": [
+        "train",
+        "reuse"
+      ]
+    },
+    {
+      "path": "dered_source",
+      "label": "Source site",
+      "section": "DeRed",
+      "advanced": false,
+      "widget": "text",
+      "default": "",
+      "help": "Source site folder in the application and training datasets.",
+      "choices": []
+    },
+    {
+      "path": "dered_target",
+      "label": "Target site",
+      "section": "DeRed",
+      "advanced": false,
+      "widget": "text",
+      "default": "",
+      "help": "Reference site in the paired training dataset or saved model.",
+      "choices": []
+    },
+    {
+      "path": "dered_training_dir",
+      "label": "Paired training images",
+      "section": "DeRed training",
+      "advanced": false,
+      "widget": "folder",
+      "default": "",
+      "help": "Root with <site>/<orientation>/<position>/<pair-id>.png at both sites. Same filename means a verified matched pair. Application images go in the separate Input folder.",
+      "choices": []
+    },
+    {
+      "path": "dered_epochs",
+      "label": "Training epochs",
+      "section": "DeRed training",
+      "advanced": false,
+      "widget": "number",
+      "default": "100",
+      "help": "Training passes over all positions. Choose using held-out subjects; one epoch is suitable for a workflow test.",
+      "choices": []
+    },
+    {
+      "path": "dered_bundle",
+      "label": "Saved model (.zip)",
+      "section": "DeRed existing model",
+      "advanced": false,
+      "widget": "file",
+      "default": "",
+      "help": "Select dered-model.zip from a completed training run. Target reference slices are stored as mean features in the model.",
+      "choices": []
+    },
+    {
+      "path": "dered_python",
+      "label": "DeRed Python executable",
+      "section": "DeRed",
+      "advanced": false,
+      "widget": "file",
+      "default": "",
+      "help": "Select Python in an environment with dered/requirements.txt installed.",
+      "choices": []
+    },
+    {
+      "path": "dered_weights",
+      "label": "Legacy HUH to ATV weights",
+      "section": "DeRed existing model",
+      "advanced": false,
+      "widget": "folder",
+      "default": "",
+      "help": "Only for the original HUH to ATV example: select its weights folder and leave Saved model empty.",
+      "choices": []
+    },
+    {
+      "path": "dered_orientation",
+      "label": "DeRed slice orientation",
+      "section": "DeRed",
+      "advanced": false,
+      "widget": "choice",
+      "default": "coronal",
+      "help": "Select the same spatial orientation for training and application.",
+      "choices": [
+        "coronal",
+        "sagittal",
+        "transverse"
+      ]
+    },
+    {
       "path": "mask",
       "label": "Mask",
       "section": "Model",
@@ -1655,7 +1788,7 @@
       "advanced": false,
       "widget": "text",
       "default": "ComBat",
-      "help": "Added to the desc label of each map, e.g. desc-PCC -> desc-PCCComBat (default ComBat). Use another label to keep the results of different methods apart (e.g. CovBat). In Statistics, choose Map PCCComBat.",
+      "help": "Added to the desc label of each map, e.g. desc-PCC -> desc-PCCComBat (default ComBat). ICA-DP and DeRed use ICADP and DeRed when this field has its default. Use another label to keep the results of different methods apart (e.g. CovBat). In Statistics, choose Map PCCComBat.",
       "choices": []
     },
     {

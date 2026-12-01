@@ -5,12 +5,32 @@ function [units, cfg] = plan(cfg)
 % originals; the report goes to <output_dir>/group/<unit>/, the unit being
 % harmonize<label>_<maps>_<hash>, e.g. harmonizeComBat_PCCz_1a2b3c4d for maps
 % desc PCC, stat z (see unitId below).
+if strcmp(cfg.method,'dered')
+    if strcmp(cfg.label,'ComBat'), cfg.label = 'DeRed'; end
+    [units,cfg] = seecat.harmonize.dered_plan(cfg);
+    return
+end
+if isempty(fieldnames(cfg.maps))
+    error('SeeCAT:harmonize','Select the maps to harmonise.');
+end
+if strcmp(cfg.method,'ica_dp')
+    if isempty(cfg.ica_loadings) || ~isempty(cfg.ref_site)
+        error('SeeCAT:harmonize','ICA-DP requires ICA loading columns and a blank reference site.');
+    end
+    if strcmp(cfg.label,'ComBat'), cfg.label = 'ICADP'; end
+end
 if strcmp(cfg.method, 'combat_gam') && isempty(cfg.nonlinear)
     error('SeeCAT:harmonize', 'combat_gam needs "nonlinear" (e.g. age): the covariates fitted as splines.');
 end
 cols = unique([{cfg.site}, cfg.covariates(:)', cfg.nonlinear(:)'], 'stable');
+if strcmp(cfg.method,'ica_dp'), cols = union(cols,cfg.ica_loadings,'stable'); end
 [maps, dropped, root] = seecat.bids.select_maps(cfg.input_dir, seecat.bids.map_selector(cfg), cfg.subjects, cfg.participants, cols, ...
     cfg.qc_exclusions);
+if strcmp(cfg.method,'ica_dp')
+    if numel(unique(maps.sub)) ~= height(maps) || ~all(varfun(@isnumeric,maps(:,cfg.ica_loadings),'OutputFormat','uniform'))
+        error('SeeCAT:harmonize','ICA-DP needs one selected map per subject and numeric ICA loading columns.');
+    end
+end
 if isempty(cfg.output_dir)
     cfg.output_dir = root;
 end

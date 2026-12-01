@@ -107,7 +107,7 @@ else
     base.Atlas = cfg.atlas;
 end
 for r = 1:nr
-    src = ['bids:seecat:' strrep(runs(r).bold(numel(cfg.input_dir) + 2:end), '\', '/')];
+    src = [seecat.bids.derivative_prefix(cfg) strrep(runs(r).bold(numel(cfg.input_dir) + 2:end), '\', '/')];
     meta = base;
     meta.Lambdas = L(r, :);
     meta.VarianceExplained = L(r, :) / sum(L(r, :));

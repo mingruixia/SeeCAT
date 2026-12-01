@@ -83,7 +83,7 @@ seecat.viewer('group/.../..._stat-t_statmap.nii.gz')
 | `fc` | seed-based connectivity maps (r and Fisher z) |
 | `degree` | voxel-wise degree and strength |
 | `gradient` | connectivity gradients (diffusion map embedding, as BrainSpace) on voxel or atlas nodes, aligned across runs |
-| `harmonize` | multi-site harmonisation of per-subject maps: ComBat (parametric, non-parametric, no EB, location only), ComBat-GAM, CovBat, linear regression |
+| `harmonize` | multi-site harmonisation: ICA-DP with subject ICA loadings, optional DeRed paired-site training and model reuse for structural PNG slices, and per-subject maps with ComBat (parametric, non-parametric, no EB, location only), ComBat-GAM, CovBat, linear regression |
 | `stat` | GLM group statistics (one-sample, two-sample, paired, ANOVA, regression) with RFT, FDR and TFCE (permutation) inference |
 
 Import to BIDS: `seecat.bids.from_dicom(dicom_dir, bids_dir)` converts DICOM
@@ -114,6 +114,7 @@ It covers every module and option and works through a three-site example.
 results = runtests('tests/unit');
 ```
 
+For CI or a fresh installation set the `SEECAT_SPM` environment variable to the SPM directory containing `spm.m` before starting MATLAB.
 See `tests/README.md` for the public test data. The tests and their data
 are in the source repository only; the release zip does not include them.
 

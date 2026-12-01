@@ -91,6 +91,7 @@ for i = 1:n
 end
 P = table(strcat('sub-', arrayfun(@(i) sprintf('%02d', i), (1:n)', 'UniformOutput', false)), site, grp, age, ...
     'VariableNames', {'participant_id', 'site', 'group', 'age'});
+P.IC1 = shift;
 seecat.io.write_tsv(P, fullfile(in, 'participants.tsv'));
 cfg = seecat.config('harmonize');
 cfg.input_dir = in;
@@ -101,6 +102,10 @@ cfg.method = 'combat_gam';
 cfg.mask = 'brain';
 S = quiet(@() seecat.run(cfg));
 tc.verifyEqual(S.status, {'ok'}, S.message{1});
+preview = seecat.harmonize.analyze(cfg);
+tc.verifyEqual(preview.counts(1)/preview.n_tested,S.site_effect_before,'AbsTol',1e-12);
+tc.verifyEqual(preview.fwe_method,'SPM voxel FWE');
+tc.verifyEqual(preview.sites,{'S1';'S2';'S3'});
 tc.verifyGreaterThan(S.site_effect_before, 0.9);
 tc.verifyLessThan(S.site_effect_after, 0.1);
 f = fullfile(in, 'sub-03', 'func', 'sub-03_task-rest_space-IXI549Space_res-3_desc-PCCComBat_stat-z_connectivity.nii.gz');
@@ -126,8 +131,135 @@ cfg2.factor = 'group';
 cfg2.mask = 'brain';
 units = seecat.stat.plan(seecat.config(cfg2));
 tc.verifyEqual(height(units.maps), n);
+cfg.method = 'ica_dp';
+cfg.maps = struct('desc','PCC','stat','z');
+cfg.ica_loadings = {'IC1'};
+cfg.ica_alpha = 0.1;
+cfg.ica_correction = 'fdr_bh';
+I = quiet(@() seecat.run(cfg));
+tc.verifyEqual(I.status,{'ok'},I.message{1});
+tc.verifyTrue(isfile(strrep(f,'PCCComBat','PCCICADP')));
+r = dir(fullfile(in,'group','*ICADP*','*_report.json'));
+tc.assertNumElements(r,1);
+report = jsondecode(fileread(fullfile(r.folder,r.name)));
+tc.verifyEqual(report.ica_dp.alpha,0.1);
+tc.verifyEqual(report.ica_dp.correction,'fdr_bh');
+
 end
 
 function out = quiet(fn)
 [~, out] = evalc('fn()');
+end
+
+function testIcAdpProjection(tc)
+site = repelem((1:3)',10);
+age = repmat((1:10)',3,1);
+L = [site, age, ones(30,1)];
+Y = [site+age, age, site.^2];
+[H,info] = seecat.harmonize.icadp(Y,site,L,age);
+tc.verifyEqual(info.selected_components,1);
+tc.verifyEqual(H(:,1),age+mean(site),'AbsTol',1e-12);
+tc.verifyEqual(mean(H),mean(Y),'AbsTol',1e-12);
+[H,info] = seecat.harmonize.icadp(Y,site,L,site);
+tc.verifyEqual(info.removed_rank,0);
+tc.verifyEqual(H,Y,'AbsTol',1e-12);
+[H,info] = seecat.harmonize.icadp(Y,site,L(:,2:3),zeros(30,0));
+tc.verifyEmpty(info.selected_components);
+tc.verifyEqual(H,Y);
+end
+
+function testIcaMultipleComparisons(tc)
+site = repelem([1;2],10);
+noise = repmat((-4.5:4.5)',2,1);
+target = [0.04 0.014 0.024 1];
+% F(1,18) with known within-site variance and prescribed upper tails.
+q = betaincinv(target,9,0.5);
+F = 18*(1./q-1);
+L = noise + (site-1.5).*sqrt(F*sum(noise.^2)/18/5);
+Y = L;
+keep = zeros(20,0);
+[H,default] = seecat.harmonize.icadp(Y,site,L,keep);
+tc.verifyEqual(default.p_values,target,'AbsTol',1e-12);
+tc.verifyEmpty(default.selected_components);
+tc.verifyEqual(H,Y);
+[~,bh] = seecat.harmonize.icadp(Y,site,L,keep,0.05,'fdr_bh');
+tc.verifyEqual(bh.selected_components,[2 3]);
+[~,atCutoff] = seecat.harmonize.icadp(Y,site,L,keep,bh.adjusted_p_values(2),'fdr_bh');
+tc.verifyEqual(atCutoff.selected_components,[2 3]);
+tc.verifyEqual(bh.adjusted_p_values,[0.04*4/3 0.048 0.048 1],'AbsTol',1e-12);
+[~,raw] = seecat.harmonize.icadp(Y,site,L,keep,0.05,'none');
+tc.verifyEqual(raw.selected_components,1:3);
+[~,strict] = seecat.harmonize.icadp(Y,site,L,keep,0.01,'none');
+tc.verifyEmpty(strict.selected_components);
+end
+
+function testDeRedPlanAndFingerprint(tc)
+root = tempname;
+mkdir(root);
+cleanup = onCleanup(@() rmdir(root,'s'));
+cfg = seecat.config('harmonize');
+cfg.method = 'dered';
+cfg.input_dir = root;
+cfg.dered_python = fullfile(root,'python.exe');
+cfg.dered_weights = fullfile(root,'weights');
+writeByte(cfg.dered_python,1);
+for site = {'HUH','ATV'}
+    folder = fullfile(root,site{1},'coronal');
+    mkdir(folder);
+    writeByte(fullfile(folder,'slice.png'),1);
+end
+writeByte(fullfile(root,'ATV','coronal','second.png'),1);
+folder = fullfile(cfg.dered_weights,'coronal');
+mkdir(folder);
+for name = {'ATV_site_factor_encoder','ATV_decoder'}
+    writeByte(fullfile(folder,[name{1} '.hdf5']),1);
+end
+tc.verifyError(@() seecat.harmonize.plan(cfg),'SeeCAT:harmonize');
+weight = fullfile(folder,'HUH_brain_factor_encoder.hdf5');
+writeByte(weight,1);
+[u,planned] = seecat.harmonize.plan(cfg);
+tc.verifyNumElements(u.source,1);
+tc.verifyNumElements(u.target,2);
+tc.verifyEqual(planned.label,'DeRed');
+a = seecat.util.input_fingerprint(u,planned);
+writeByte(weight,2);
+tc.verifyNotEqual(a,seecat.util.input_fingerprint(u,planned));
+cfg.covariates = {'age'};
+tc.verifyError(@() seecat.harmonize.plan(cfg),'SeeCAT:harmonize');
+end
+
+function testDeRedRequiresMatchedTraining(tc)
+root = tempname;
+mkdir(root);
+cleanup = onCleanup(@() rmdir(root,'s'));
+cfg = seecat.config('harmonize');
+cfg.method = 'dered';
+cfg.dered_mode = 'train';
+cfg.dered_source = 'SiteA';
+cfg.dered_target = 'SiteB';
+cfg.dered_python = fullfile(root,'python.exe');
+writeByte(cfg.dered_python,1);
+cfg.input_dir = fullfile(root,'apply');
+cfg.dered_training_dir = fullfile(root,'train');
+application = fullfile(cfg.input_dir,'SiteA','coronal','p01');
+mkdir(application); writeByte(fullfile(application,'new.png'),1);
+for s = {'SiteA','SiteB'}
+    d = fullfile(cfg.dered_training_dir,s{1},'coronal','p01');
+    mkdir(d); writeByte(fullfile(d,'one.png'),1);
+end
+tc.verifyError(@() seecat.harmonize.plan(cfg),'SeeCAT:harmonize');
+writeByte(fullfile(d,'two.png'),1);
+tc.verifyError(@() seecat.harmonize.plan(cfg),'SeeCAT:harmonize');
+writeByte(fullfile(cfg.dered_training_dir,'SiteA','coronal','p01','two.png'),1);
+u = seecat.harmonize.plan(cfg);
+tc.verifyEqual(u.train_positions,{'p01','p01'});
+tc.verifyNumElements(u.source,1);
+cfg.input_dir = cfg.dered_training_dir;
+tc.verifyError(@() seecat.harmonize.plan(cfg),'SeeCAT:harmonize');
+end
+
+function writeByte(path,value)
+fid = fopen(path,'wb');
+clean = onCleanup(@() fclose(fid));
+fwrite(fid,value,'uint8');
 end

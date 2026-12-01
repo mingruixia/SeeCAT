@@ -60,7 +60,8 @@ pages = struct( ...
     'Bayes, without EB, location only), ComBat-GAM for nonlinear covariates, CovBat for ' ...
     'covariance, and plain linear regression; optionally onto a reference site. Writes the ' ...
     'maps with desc-<name>ComBat (or your label) for Statistics, and reports how many voxels ' ...
-    'show a site effect before and after.'], ...
+    'show a site effect before and after. For structural PNG slices, select DeRed to train ' ...
+    'on matched images from two sites or apply a saved model for that site pair.'], ...
     ['Group statistics on the per-subject maps: one- and two-sample t tests, paired tests, ' ...
     'one-way and repeated-measures ANOVA, regression or your own design, with covariates. ' ...
     'Correction by random field theory (cluster or voxel FWE, as SPM), FDR, or TFCE with ' ...
@@ -251,6 +252,10 @@ show();
             state.cfg = state.defaults;
             if isfield(state.drafts, p.pipe)      % settings left on this page earlier in the session
                 state.cfg = state.drafts.(p.pipe);
+            elseif strcmp(p.pipe,'harmonize')
+                % Start interactive DeRed users at paired training. Saved configurations
+                % retain their workflow, including the original public-weights example.
+                state.cfg.dered_mode = 'train';
             end
             rebuild();
             return
@@ -277,12 +282,15 @@ show();
             end
         end
         delete(host.Children);
-        state.form = seecat.gui.form(host, feval(['seecat.' state.pipe '.gui']), state.cfg, adv.Value, @onHelp);
-        secs = state.form.sections;
-        tabs.Data = struct('font', T.font, 'sections', {secs}, 'active', secs{1});
+        state.form = seecat.gui.form(host, feval(['seecat.' state.pipe '.gui']), state.cfg, adv.Value, @onHelp, @updateTabs);
+        updateTabs(state.form.sections);
         seecat.gui.style(host);
         drawnow;                                  % let the window settle, then fit the cards
         state.form.fit();
+    end
+
+    function updateTabs(secs)
+        tabs.Data = struct('font', T.font, 'sections', {secs}, 'active', secs{1});
     end
 
     function onTab(d)

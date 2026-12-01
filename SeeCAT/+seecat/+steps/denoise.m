@@ -51,6 +51,6 @@ f = fullfile(ctx.work_dir, 'denoised.nii');
 seecat.io.write_nii(reshape(out, dim), V(1), f, 'TR', ctx.tr);
 ctx.files.denoised = f;
 ctx.denoise_columns = cols;
-log('denoise: %d confounds + trend order %d, %d good frames, %d dof left', ...
-    numel(cols), d.detrend_order, info.n_good, info.dof);
+log('denoise: %d confounds + trend order %d, %d good frames, %d regression dof, filtered residual rank %d', ...
+    numel(cols), d.detrend_order, info.n_good, info.dof, info.residual_rank);
 end

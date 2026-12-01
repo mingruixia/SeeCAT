@@ -30,6 +30,7 @@ function result = run_unit(unit, cfg, log)
 % n_flagged, minutes_kept, low_data, normalise_method.
 
 ctx.work_dir = unit.work_dir;
+if isfield(unit,'code_hash'), ctx.code_hash = unit.code_hash; end
 ctx.id = unit.id;
 ctx.tr = unit.tr;
 ctx.slice_timing = [];

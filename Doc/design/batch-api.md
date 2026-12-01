@@ -343,7 +343,7 @@ seecat.run(cfg)
   │     skip if logs/done/<p>_<unit>.json has the same config hash
   │     result = seecat.<p>.run_unit(unit, cfg, log)   try/catch per unit
   │        ctx = seecat.util.run_step(ctx, 'realign', @step, cfg.realign, log) …
-  │     on success: write the done marker; delete work_dir/<p>/<unit> unless keep_work
+  │     on success: write the done marker; delete work_dir/<output-path-hash>/<p>/<unit> unless keep_work
   │     on failure: full error report in logs/<p>_<time>/<unit>.log; work folder kept
   └─ reports/<p>_<time>_summary.tsv: unit, status, seconds, message, result fields
 ```
@@ -354,7 +354,12 @@ seecat.run(cfg)
 - **Step-level resume** (`seecat.util.run_step`), used after a failure when the
   work folder still exists. A step is skipped when its key matches: step
   name, its options, the whole `ctx` before it, and size/date of every file
-  in `ctx.files`. On skip, only the fields the step added or changed are
+  in `ctx.files`, plus the computing code and environment fingerprint. External
+  step functions also track statically resolvable dependencies. MATLAB may
+  miss functions chosen at runtime through `feval` or `str2func`. If an external
+  step selects a plugin dynamically, include its implementation version or
+  content hash in the step options and the pipeline configuration so both
+  cache levels see changes. On skip, only the fields the step added or changed are
   applied to `ctx`. Conventions: a step's settings come in `opt`, never in
   `ctx`; `ctx` holds state only (paths, metadata) and is JSON-encodable.
 - **Derivatives of a unit** are listed in `logs/outputs/<p>_<unit>.txt`

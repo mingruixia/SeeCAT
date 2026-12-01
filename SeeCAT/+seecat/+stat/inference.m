@@ -89,7 +89,7 @@ function u = statFromP(p, df, STAT)
 if STAT == 'T'
     u = spm_invTcdf(1 - p, df(2));
 else
-    u = spm_invFcdf(1 - p, df);
+    u = df(2)/df(1) * (1/betaincinv(p,df(2)/2,df(1)/2)-1);
 end
 end
 

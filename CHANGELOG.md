@@ -3,6 +3,7 @@
 ## Unreleased: 2.1 development
 
 ### Added
+- Harmonize includes ICA-DP for subject maps and DeRed paired-site training and reuse of saved directional models for structural PNG slices. Setup and examples are in the Harmonize section of the HTML manual.
 - **Import to BIDS: NIfTI folders.** The DICOM to BIDS page is now Import
   to BIDS. It takes DICOM folders as before, or NIfTI images: scanner and
   platform exports with dcm2niix-style .json sidecars, or older data without

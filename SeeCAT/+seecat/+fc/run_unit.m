@@ -46,7 +46,7 @@ idx = S.index(S.in);
 for s = find(empty)
     log('seed %s has no voxel with signal in this run; its maps are 0', cfg.seeds(s).name);
 end
-src = ['bids:seecat:' strrep(unit.bold(numel(cfg.input_dir) + 2:end), '\', '/')];
+src = [seecat.bids.derivative_prefix(cfg) strrep(unit.bold(numel(cfg.input_dir) + 2:end), '\', '/')];
 opt = struct('output_dir', cfg.output_dir, 'work_dir', unit.work_dir, 'manifest', unit.manifest);
 if ~exist(unit.work_dir, 'dir')
     mkdir(unit.work_dir);

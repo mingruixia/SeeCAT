@@ -1040,7 +1040,7 @@ switch s0.type
     case 'T'
         p = spm_Tcdf(-v, s0.df(end));
     case 'F'
-        p = 1 - spm_Fcdf(v, s0.df);
+        p = seecat.stat.f_tail(v,s0.df(1),s0.df(2));
     otherwise
         p = spm_Ncdf(-v);
 end
