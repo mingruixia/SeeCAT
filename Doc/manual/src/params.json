@@ -1708,6 +1708,16 @@
       "choices": []
     },
     {
+      "path": "dered_validation_dir",
+      "label": "Paired validation targets",
+      "section": "DeRed",
+      "advanced": false,
+      "widget": "folder",
+      "default": "",
+      "help": "Optional root with <target>/<orientation>/<position>/<participant-id>.png matching every application slice. Use the same ID across positions and keep evaluation participants out of training.",
+      "choices": []
+    },
+    {
       "path": "dered_training_dir",
       "label": "Paired training images",
       "section": "DeRed training",
@@ -1715,6 +1725,16 @@
       "widget": "folder",
       "default": "",
       "help": "Root with <site>/<orientation>/<position>/<pair-id>.png at both sites. Same filename means a verified matched pair. Application images go in the separate Input folder.",
+      "choices": []
+    },
+    {
+      "path": "dered_store_id_hashes",
+      "label": "Store training ID hashes",
+      "section": "DeRed training",
+      "advanced": false,
+      "widget": "flag",
+      "default": "false",
+      "help": "Enable cross-run checks for repeated participant IDs. The model stores salted hashes of filenames; predictable IDs can be identified. Assess before sharing the ZIP.",
       "choices": []
     },
     {

@@ -92,6 +92,8 @@
 "harmonize.dered_source": {"label": "源中心", "help": "待校正数据的中心目录名，须与模型一致。"},
 "harmonize.dered_target": {"label": "目标中心", "help": "作为共同参考的中心目录名，须与模型一致。"},
 "harmonize.dered_training_dir": {"label": "配对训练图像", "help": "训练根目录，两个中心在每个切片位置使用相同的配对编号。与应用数据分开存放。"},
+"harmonize.dered_validation_dir": {"label": "配对验证目标图像", "help": "可选。选择包含目标中心实测切片的根目录。各位置使用相同被试编号，验证被试应独立于训练被试。"},
+"harmonize.dered_store_id_hashes": {"label": "保存训练编号摘要", "help": "用于复用模型时核查参与者是否与训练重叠。模型包保存盐和编号摘要，可识别可预测的编号，共享前请评估。默认关闭。"},
 "harmonize.dered_epochs": {"label": "训练轮数", "help": "每轮遍历各位置的配对图像。请用留出的被试选择训练轮数。"},
 "harmonize.dered_bundle": {"label": "已有模型（ZIP）", "help": "选择训练输出的 dered-model.zip，其中含目标中心各位置的平均特征。"},
 "harmonize.ica_alpha": {"label": "ICA 显著性水平", "help": "ICA-DP 筛选成分的显著性水平。取值严格介于 0 和 1 之间，默认 0.05。"},

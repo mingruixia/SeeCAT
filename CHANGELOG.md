@@ -2,7 +2,19 @@
 
 ## Unreleased: 2.1 development
 
+### Performance
+- NIfTI reads onto a reference grid reuse the selected frame headers. Compressed inputs are also cleaned up if a later input fails to open.
+- Statistics reuses shared covariance calculations in voxelwise models with image covariates and computes F contrasts in their tested subspace.
+- Degree computes each off-diagonal correlation block once and accumulates both endpoints. When all three signs are requested, it reuses the positive and negative maps for absolute degree and strength. Distance intervals are evaluated once per block and shared across output maps. Public-data subset timings and numerical comparisons are in [the performance notes](Doc/design/performance.md).
+
 ### Added
+- New DeRed models omit training participant ID hashes by default. Opt in for overlap checks on model reuse. Salted hashes in a shared model can identify predictable IDs. Paired validation now reports saved foreground pixel changes and unchanged participant counts.
+- Post-harmonization site counts describe the fitted cohort. Fitting site means may itself drive these counts to zero.
+- Retained work directories from the old `work_dir/<pipeline>/<unit>` layout are no longer reused or automatically cleaned after upgrading.
+- Training DeRed with paired validation saves the exact training-pair offset for each slice position as compressed integer sums and pair counts. Existing bundles with floating-point means remain readable. The validation report compares it with uncorrected input and DeRed on the same participants.
+- DeRed paired validation reports absolute error for each stored RGB channel and their average alongside the mean-image error. This retains errors of opposite sign on adjacent slices.
+- DeRed optionally compares application slices with matched target scans and reports participant-weighted error before and after harmonization.
+- Harmonize compares published NIfTI maps with their inputs on a shared voxel mask. The Analyze panel displays paired significance counts and site partial eta squared, including a signed change map in Viewer.
 - Harmonize includes ICA-DP for subject maps and DeRed paired-site training and reuse of saved directional models for structural PNG slices. Setup and examples are in the Harmonize section of the HTML manual.
 - **Import to BIDS: NIfTI folders.** The DICOM to BIDS page is now Import
   to BIDS. It takes DICOM folders as before, or NIfTI images: scanner and
