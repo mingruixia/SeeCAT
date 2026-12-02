@@ -82,3 +82,89 @@ tc.verifyEqual(nnz(app.model.layers(1).shown),R.counts(1));
 delete(app.fig); clear app
 tc.verifyFalse(isfile(f));
 end
+
+function testPublishedComparisonAndViewer(tc)
+cfg = tc.TestData.cfg;
+root = tempname; mkdir(root);
+clean = onCleanup(@() rmdir(root,'s'));
+cfg.output_dir = fullfile(root,'out'); cfg.work_dir = fullfile(root,'work');
+cfg.method = 'lm'; cfg.n_workers = 0;
+fig = uifigure('Visible','off');
+figClean = onCleanup(@() delete(fig));
+h = seecat.gui.form(uipanel(fig),seecat.harmonize.gui(),cfg,false);
+cfg = h.get(cfg);
+tc.verifyError(@() seecat.harmonize.analyze(cfg,true),'SeeCAT:analyze');
+summary = seecat.run(cfg);
+tc.assertEqual(summary.status,{'ok'},strjoin(summary.message));
+R = seecat.harmonize.analyze(cfg,true);
+tc.verifyEqual(R.after.index,R.index);
+tc.verifyEqual(R.counts,[4 2 1 1 1]);
+tc.verifyEqual(R.after.counts,zeros(1,5));
+tc.verifyEqual(R.eta2(1),150/154,'AbsTol',1e-10);
+tc.verifyEqual(R.delta_eta2,-R.eta2,'AbsTol',1e-10);
+compare = findall(fig,'Type','uibutton','Text','Compare before / after');
+compare.ButtonPushedFcn(compare,[]);
+counts = findall(fig,'Type','uitable');
+tc.assertSize(counts.Data,[5 3]);
+tc.verifyEqual(cell2mat(counts.Data(:,2:3)),[R.counts;R.after.counts]');
+v = findall(fig,'Text','Viewer','Type','uibutton');
+v.ButtonPushedFcn(v,[]);
+w = findall(groot,'Type','figure','Name','SeeCAT Viewer - Site effect - Change in partial eta squared (after - before)');
+tc.assertNumElements(w,1); delete(w);
+app = seecat.harmonize.view_analysis(R,13);
+tc.verifyEqual(app.model.layers(1).shown(R.index),double(single(R.delta_eta2)));
+tc.verifyEqual([app.model.layers.visible],[true false false]);
+app.layers.Value = 2;
+app.layers.ValueChangedFcn(app.layers,[]);
+tc.verifyEqual([app.model.layers.visible],[false true false]);
+tc.verifyEqual(app.model.layers(2).shown(R.index),double(single(R.eta2)));
+delete(app.fig);
+[unit,planned] = seecat.harmonize.plan(cfg);
+[~,marker,stamp] = seecat.harmonize.corrected_paths(unit,planned);
+old = jsondecode(stamp);
+old.config_hash = seecat.util.hash(rmfield(planned,{'n_workers','overwrite','keep_work','dered_store_id_hashes'}));
+seecat.util.write_json(marker,old);
+tc.verifyEqual(seecat.harmonize.analyze(cfg,true).counts,R.counts);
+old.config_hash = seecat.util.hash(rmfield(planned,{'n_workers','overwrite','keep_work','dered_store_id_hashes','dered_validation_dir'}));
+seecat.util.write_json(marker,old);
+tc.verifyEqual(seecat.harmonize.analyze(cfg,true).counts,R.counts);
+cfg.ref_site = 'A';
+tc.verifyError(@() seecat.harmonize.analyze(cfg,true),'SeeCAT:analyze');
+end
+
+function testProtectedGroupAndPublishedPairing(tc)
+root = tempname; mkdir(root);
+clean = onCleanup(@() rmdir(root,'s'));
+cfg = seecat.config('harmonize');
+cfg.input_dir = fullfile(root,'in'); mkdir(cfg.input_dir);
+cfg.output_dir = fullfile(root,'out'); cfg.work_dir = fullfile(root,'work');
+cfg.method = 'lm'; cfg.mask = 'brain'; cfg.maps = struct('desc','metric');
+cfg.n_workers = 0; cfg.covariates = {'group'};
+sub = compose('sub-%02d',(1:8)'); site = repelem(["A";"B"],4);
+group = repmat([0;0;1;1],2,1); noise = repmat([-1;1],4,1);
+P = table(sub,site,group,'VariableNames',{'participant_id','site','group'});
+seecat.io.write_tsv(P,fullfile(cfg.input_dir,'participants.tsv'));
+hdr = struct('dim',[2 2 1],'mat',eye(4));
+for i = 1:8
+    dirName = fullfile(cfg.input_dir,char(sub(i)),'anat'); mkdir(dirName);
+    sample = 20 + 8*group(i) + noise(i);
+    y = [sample + 7*(site(i)=="B"), sample; sample, 20];
+    f = fullfile(dirName,[char(sub(i)) '_desc-metric_T1w.nii.gz']);
+    seecat.io.write_nii(y,hdr,f);
+end
+summary = seecat.run(cfg);
+tc.assertEqual(summary.status,{'ok'},strjoin(summary.message));
+R = seecat.harmonize.analyze(cfg,true);
+tc.verifyEqual(R.n_tested,3); tc.verifyEqual(R.after.n_tested,3);
+tc.verifyGreaterThan(R.eta2(1),0.9); tc.verifyLessThan(R.after.eta2(1),1e-10);
+tc.verifyEqual(R.df,[1 5]); tc.verifyEqual(R.counts(1),1);
+[u,planned] = seecat.harmonize.plan(cfg);
+paths = seecat.harmonize.corrected_paths(u,planned);
+vol = seecat.io.read_nii(paths);
+amp = mean(vol(1,1,1,group==1))-mean(vol(1,1,1,group==0));
+tc.verifyEqual(amp,8,'AbsTol',1e-6);
+json = regexprep(paths{1},'\.nii\.gz$','.json');
+meta = jsondecode(fileread(json)); meta.Sources = {'wrong source'};
+seecat.util.write_json(json,meta);
+tc.verifyError(@() seecat.harmonize.analyze(cfg,true),'SeeCAT:analyze');
+end

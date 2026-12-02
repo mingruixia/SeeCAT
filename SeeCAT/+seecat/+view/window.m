@@ -1,4 +1,4 @@
-function app = window(m)
+function app = window(m,comparison)
 % WINDOW  The viewer window for a seecat.view.Model (uifigure, G1).
 %   app = seecat.view.window(model)
 %
@@ -13,6 +13,9 @@ function app = window(m)
 % All logic lives in the model; this file only draws and forwards user
 % actions. Use seecat.viewer to open files.
 
+% Show one registered comparison layer at a time when it is selected.
+if nargin < 2, comparison = struct('file',{},'label',{}); end
+comparisonFiles = {comparison.file};
 T = seecat.gui.theme();
 here = fileparts(fileparts(fileparts(mfilename('fullpath'))));       % SeeCAT/
 app.model = m;
@@ -253,7 +256,10 @@ end
 
     function refreshList(select)
         n = numel(m.layers);
-        app.layers.Items = cellfun(@shortName, {m.layers.name}, 'UniformOutput', false);
+        layerNames = {m.layers.name};
+        [matched,loc] = ismember({m.layers.file},comparisonFiles);
+        layerNames(matched) = {comparison(loc(matched)).label};
+        app.layers.Items = cellfun(@shortName, layerNames, 'UniformOutput', false);
         app.layers.ItemsData = 1:n;
         if nargin && n > 0
             app.layers.Value = min(select, n);
@@ -266,6 +272,13 @@ end
         if isempty(i)
             redraw();
             return
+        end
+        if ~isempty(comparisonFiles) && ismember(m.layers(i).file,comparisonFiles)
+            for j = find(ismember({m.layers.file},comparisonFiles))
+                m.layers(j).visible = (i == j);
+            end
+            selectionLabel = comparison(strcmp(comparisonFiles,m.layers(i).file)).label;
+            fig.Name = ['SeeCAT Viewer - Site effect - ' selectionLabel];
         end
         L = m.layers(i);
         t = L.threshold;

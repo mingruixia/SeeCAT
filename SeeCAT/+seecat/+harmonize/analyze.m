@@ -1,13 +1,25 @@
-function R = analyze(cfg)
-% ANALYZE  Voxelwise omnibus site F test of the selected, unharmonized maps.
+function R = analyze(cfg,compare)
+% ANALYZE  Voxelwise omnibus site F test of the selected input maps, optionally compared to a completed run.
 %   R = seecat.harmonize.analyze(cfg); seecat.harmonize.view_analysis(R,4);
+%   R = seecat.harmonize.analyze(cfg,true);  % before, R.after and signed R.delta_eta2
 % Rows of R.keep correspond to R.index on the original NIfTI grid.
+if nargin < 2, compare = false; end
+if compare && strcmp(cfg.method,'dered')
+    error('SeeCAT:analyze','DeRed uses matched PNG slices. Evaluate independent paired travellers against their target-site scans.');
+end
 if isempty(fieldnames(cfg.maps))
     error('SeeCAT:analyze','Select one registered 3-D NIfTI map per participant in Input. DeRed PNG slices alone do not define a multisite voxel grid.');
 end
-cols = unique([{cfg.site}, cfg.covariates(:)', cfg.nonlinear(:)'],'stable');
-[maps,dropped] = seecat.bids.select_maps(cfg.input_dir,seecat.bids.map_selector(cfg), ...
-    cfg.subjects,cfg.participants,cols,cfg.qc_exclusions);
+if compare
+    [unit,cfg] = seecat.harmonize.plan(seecat.config(cfg));
+    maps = unit.maps;
+    dropped = unit.dropped;
+    [corrected,marker,stamp] = seecat.harmonize.corrected_paths(unit,cfg);
+else
+    cols = unique([{cfg.site}, cfg.covariates(:)', cfg.nonlinear(:)'],'stable');
+    [maps,dropped] = seecat.bids.select_maps(cfg.input_dir,seecat.bids.map_selector(cfg), ...
+        cfg.subjects,cfg.participants,cols,cfg.qc_exclusions);
+end
 n = height(maps);
 if n == 0 || numel(unique(maps.sub)) ~= n
     error('SeeCAT:analyze','Select one independent map per participant. Narrow the map, session or run selection.');
@@ -43,22 +55,60 @@ if numel(V) ~= n
 end
 hdr = V(1);
 mask = seecat.harmonize.analysis_mask(cfg.mask,hdr) & all(isfinite(vol) & vol~=0,4);
-Y = reshape(vol,[],n)';
-Y = double(Y(:,mask(:)));
-clear vol
-if isempty(Y), error('SeeCAT:analyze','No finite, nonzero voxels are common to the selected maps and mask.'); end
-Y = Y - mean(Y,1);
+if compare
+    [post,PV] = seecat.io.read_nii(corrected,'Class','single');
+    if numel(PV) ~= n || ~isequal(hdr.dim,PV(1).dim) || max(abs(hdr.mat(:)-PV(1).mat(:))) > 1e-4
+        error('SeeCAT:analyze','Corrected maps must match the input voxel grid and contain one volume per participant.');
+    end
+    % A zero in a corrected map can be a genuine harmonized value.
+    mask = mask & all(isfinite(post),4);
+end
+if ~any(mask(:)), error('SeeCAT:analyze','No common finite voxels remain in the selected input mask.'); end
 contrast = struct('name','Site','type','F','weights',[zeros(size(siteColumns,2),1+size(mod,2)),eye(size(siteColumns,2))]);
-G = seecat.stat.glm(Y,X,contrast);
-% Exact fits have no measurable residual variance. Exclude them from
-% the tested family, including constant voxels and exact site contrasts.
-valid = G.ResSS > sum(Y.^2,1) * (max(size(X))*eps)^2;
+[G,valid] = fitMaps(vol,mask,X,contrast);
+clear vol
+if compare
+    [postG,postValid] = fitMaps(post,mask,X,contrast);
+    clear post
+    valid = valid & postValid;
+end
+if ~any(valid), error('SeeCAT:analyze','No common testable voxels have residual variance after fitting site and covariates.'); end
 indices = find(mask);
 mask(indices(~valid)) = false;
-if ~any(valid), error('SeeCAT:analyze','No testable voxels have residual variance after fitting site and covariates.'); end
-R.index = indices(valid);
+df = [size(siteColumns,2),n-size(X,2)];
+R = summarize(G,valid,mask,hdr,df);
+if compare
+    after = summarize(postG,valid,mask,hdr,df);
+    if ~strcmp(R.fwe_method,after.fwe_method)
+        R = bonferroni(R);
+        after = bonferroni(after);
+    end
+    R.after = after;
+    R.delta_eta2 = after.eta2 - R.eta2;
+    if ~isfile(marker) || ~strcmp(fileread(marker),stamp)
+        error('SeeCAT:analyze','The harmonization run changed during comparison. Compare again after it finishes.');
+    end
+end
+R.sites = cellstr(sites);
+R.site_counts = accumarray(sid,1);
+R.covariates = names;
+R.dropped = dropped;
+R.hdr = hdr;
+R.space = spaces{1};
+end
+
+function [G,valid] = fitMaps(vol,mask,X,contrast)
+Y = reshape(vol,[],size(X,1));
+Y = double(Y(mask(:),:)');
+Y = Y - mean(Y,1);
+G = seecat.stat.glm(Y,X,contrast);
+valid = G.ResSS > sum(Y.^2,1) * (max(size(X))*eps)^2;
+end
+
+function R = summarize(G,valid,mask,hdr,df)
+R.index = find(mask);
 R.F = G.con.stat(valid)';
-R.df = [size(siteColumns,2),n-size(X,2)];
+R.df = df;
 df1 = R.df(1); df2 = R.df(2);
 p = betainc(df2 ./ (df2 + df1*R.F),df2/2,df1/2);
 m = numel(p);
@@ -87,10 +137,13 @@ R.labels = {'Uncorrected p < 0.05','Uncorrected p < 0.01','Uncorrected p < 0.001
 R.counts = sum(R.keep,1);
 R.n_tested = m;
 R.n_excluded_variance = nnz(~valid);
-R.sites = cellstr(sites);
-R.site_counts = accumarray(sid,1);
-R.covariates = names;
-R.dropped = dropped;
-R.hdr = hdr;
-R.space = spaces{1};
+R.eta2 = 1 - df2 ./ (df2 + df1 * R.F);
+R.bonferroni = p < 0.05/m;
+end
+
+function R = bonferroni(R)
+R.keep(:,5) = R.bonferroni;
+R.counts(5) = nnz(R.bonferroni);
+R.fwe_method = 'Bonferroni';
+R.labels{5} = 'Voxel FWE p < 0.05 (Bonferroni)';
 end

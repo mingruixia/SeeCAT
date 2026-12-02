@@ -41,7 +41,7 @@ cards = gobjects(size(heights));
 for s = 1:numel(secs)
     k = find(strcmp({F.section}, secs{s}));
     rows = [22, arrayfun(@(i) rowHeight(F(i)), k)];
-    if strcmp(secs{s},'Analyze'), rows = [22 245]; end
+    if strcmp(secs{s},'Analyze'), rows = [22 1]; end
     card = uigridlayout(g, [1 1], 'Padding', [1 1 1 1], 'BackgroundColor', T.border);   % 1 px outline
     cards(s) = card;
     cg = uigridlayout(card, [numel(rows) 3], 'ColumnWidth', {T.label, '1x', 18}, ...
@@ -51,7 +51,8 @@ for s = 1:numel(secs)
     h.Layout.Row = 1;
     h.Layout.Column = [1 3];
     if strcmp(secs{s},'Analyze')
-        [previewPanel,resetPreview] = seecat.harmonize.analyze_panel(cg,@readPreview,T);
+        [previewPanel,resetPreview,rows(2)] = seecat.harmonize.analyze_panel(cg,@readPreview,T);
+        cg.RowHeight = num2cell(rows);
         previewPanel.Layout.Row = 2;
         previewPanel.Layout.Column = [1 3];
     end
@@ -152,7 +153,11 @@ H.grid = g;
         onSections(secs(active));
     end
 
-    function snapshot = readPreview()
+    function snapshot = readPreview(compare)
+        if compare
+            snapshot = readBack(cfg);
+            return
+        end
         snapshot = cfg;
         keys = {'input_dir','maps','site','participants','subjects','sessions','runs','task', ...
             'mask','covariates','nonlinear','spline_df','qc_exclusions'};

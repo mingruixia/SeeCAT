@@ -101,13 +101,9 @@ for i = 1:n
     vol(mask) = H(i, :);
     f = fullfile(unit.work_dir, sprintf('map%04d.nii', i));
     seecat.io.write_nii(vol, hdr, f);
-    [ent, ~, ~] = seecat.bids.parse_name(maps.path{i});
-    desc = cfg.label;
-    if isfield(ent, 'desc')
-        desc = [ent.desc cfg.label];
-    end
-    rel = seecat.bids.deriv_name(maps.path{i}, 'desc', desc);
+    rel = seecat.harmonize.output_name(maps.path{i},cfg.label);
     meta = meta0;
+    meta.HarmonizeUnit = unit.id;
     meta.Site = site{i};
     meta.Sources = {strrep(maps.path{i}, '\', '/')};
     seecat.util.publish_output(f, rel, meta, pub);
