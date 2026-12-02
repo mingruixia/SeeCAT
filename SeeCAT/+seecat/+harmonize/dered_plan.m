@@ -39,7 +39,13 @@ if ~legacy
     if training, u.mode = 'train'; end
     key = seecat.util.hash({source,target});
     u.id = sprintf('%s_%s_to_%s_%s_%s',u.id,source,target,key(1:8),u.mode);
-    [u.source,u.positions] = sliceList(fullfile(input,source,orientation));
+    [u.source,u.positions,sourceKeys] = sliceList(fullfile(input,source,orientation));
+    if ~isempty(cfg.dered_validation_dir)
+        [u.validation_target,~,targetKeys] = sliceList(fullfile(cfg.dered_validation_dir,target,orientation));
+        if ~isequal(sourceKeys,targetKeys) || ~isempty(intersect(u.source,u.validation_target))
+            error('SeeCAT:harmonize','Validation needs distinct target scans for exactly the application participant IDs and slice positions.');
+        end
+    end
     if training
         if ~isfolder(cfg.dered_training_dir)
             error('SeeCAT:harmonize','Select the paired training image root.');
@@ -48,6 +54,12 @@ if ~legacy
         [u.train_target,tp,tk] = sliceList(fullfile(cfg.dered_training_dir,target,orientation));
         if ~isequal(sk,tk) || ~isequal(u.train_positions,tp)
             error('SeeCAT:harmonize','Training inputs must have the same pair IDs at each slice position at both sites.');
+        end
+        if isfield(u,'validation_target')
+            ids = @(keys) lower(regexprep(string(keys),'^.*/',''));
+            if ~isempty(intersect(ids(sk),ids(sourceKeys)))
+                error('SeeCAT:harmonize','Paired evaluation needs participant IDs absent from training at every slice position.');
+            end
         end
         groups = unique(tp);
         for j = 1:numel(groups)
@@ -64,6 +76,9 @@ if ~legacy
         error('SeeCAT:harmonize','Select a saved DeRed model or switch to paired training.');
     end
     return
+end
+if ~isempty(cfg.dered_validation_dir)
+    error('SeeCAT:harmonize','Paired validation requires a trained SeeCAT model. Legacy public weights use a separate reference cohort.');
 end
 if ~strcmp(source,'HUH') || ~strcmp(target,'ATV')
     error('SeeCAT:harmonize','The public weights are specific to HUH to ATV. Choose a saved model for your sites.');

@@ -75,8 +75,12 @@ F(end+1) = f('dered_mode','Workflow','choice','DeRed','choices',{'train','reuse'
     'labels',{'Train on paired images, then apply','Apply existing model'},'help','Train for each source to reference site pair, or reuse its saved model.');
 F(end+1) = f('dered_source','Source site','text','DeRed','help','Source site folder in the application and training datasets.');
 F(end+1) = f('dered_target','Target site','text','DeRed','help','Reference site in the paired training dataset or saved model.');
+F(end+1) = f('dered_validation_dir','Paired validation targets','folder','DeRed','help', ...
+    'Optional root with <target>/<orientation>/<position>/<participant-id>.png matching every application slice. Use the same ID across positions and keep evaluation participants out of training.');
 F(end+1) = f('dered_training_dir','Paired training images','folder','DeRed training','help', ...
     'Root with <site>/<orientation>/<position>/<pair-id>.png at both sites. Same filename means a verified matched pair. Application images go in the separate Input folder.');
+F(end+1) = f('dered_store_id_hashes','Store training ID hashes','flag','DeRed training','help', ...
+    'Enable cross-run checks for repeated participant IDs. The model stores salted hashes of filenames; predictable IDs can be identified. Assess before sharing the ZIP.');
 F(end+1) = f('dered_epochs','Training epochs','number','DeRed training','help','Training passes over all positions. Choose using held-out subjects; one epoch is suitable for a workflow test.');
 F(end+1) = f('dered_bundle','Saved model (.zip)','file','DeRed existing model','help','Select dered-model.zip from a completed training run. Target reference slices are stored as mean features in the model.');
 F(end+1) = f('dered_python','DeRed Python executable','file','DeRed','help','Select Python in an environment with dered/requirements.txt installed.');

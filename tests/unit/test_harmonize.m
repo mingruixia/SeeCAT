@@ -254,6 +254,18 @@ writeByte(fullfile(cfg.dered_training_dir,'SiteA','coronal','p01','two.png'),1);
 u = seecat.harmonize.plan(cfg);
 tc.verifyEqual(u.train_positions,{'p01','p01'});
 tc.verifyNumElements(u.source,1);
+cfg.dered_validation_dir = fullfile(root,'validation');
+target = fullfile(cfg.dered_validation_dir,'SiteB','coronal','p01'); mkdir(target);
+tc.verifyError(@() seecat.harmonize.plan(cfg),'SeeCAT:harmonize');
+writeByte(fullfile(target,'new.png'),3);
+paired = seecat.harmonize.plan(cfg);
+tc.verifyNumElements(paired.validation_target,1);
+first = seecat.util.input_fingerprint(paired,cfg);
+writeByte(fullfile(target,'new.png'),4);
+tc.verifyNotEqual(seecat.util.input_fingerprint(paired,cfg),first);
+writeByte(fullfile(target,'one.png'),3); writeByte(fullfile(application,'one.png'),1);
+tc.verifyError(@() seecat.harmonize.plan(cfg),'SeeCAT:harmonize');
+cfg.dered_validation_dir = '';
 cfg.input_dir = cfg.dered_training_dir;
 tc.verifyError(@() seecat.harmonize.plan(cfg),'SeeCAT:harmonize');
 end

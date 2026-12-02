@@ -33,6 +33,8 @@ cfg.dered_mode = 'reuse';          % reuse a fitted model, or train then apply
 cfg.dered_source = '';             % site labels are the input folder names
 cfg.dered_target = '';
 cfg.dered_training_dir = '';       % separate root with matched slices at both sites
+cfg.dered_validation_dir = '';     % optional target scans matched to the application PNGs
+cfg.dered_store_id_hashes = false;   % opt in to storing participant linkage in a reusable model
 cfg.dered_epochs = 100;            % SeeCAT starting value; validate in held-out subjects
 cfg.dered_bundle = '';             % saved SeeCAT model including target site factors
 cfg.mask = 'gm';                   % voxels harmonised: 'gm', 'brain' or a mask file (and non-zero in every map)
@@ -60,7 +62,9 @@ spec = [
     'dered_mode', v.oneof({'train','reuse'}), 'train or reuse'
     'dered_source', v.text, 'source site folder name'
     'dered_target', v.text, 'target site folder name'
+    'dered_validation_dir', v.text, 'optional root with matched target scans for paired evaluation'
     'dered_training_dir', v.text, 'paired training image root'
+    'dered_store_id_hashes', v.flag, 'true or false'
     'dered_epochs', @(x) v.count(x) && x >= 1, 'a positive integer'
     'dered_bundle', v.text, 'SeeCAT DeRed model ZIP'
     'dered_python', v.text, 'a Python executable path'
