@@ -34,6 +34,62 @@ tc.verifyEqual(D1, bruteForce(Y, xyz, struct('threshold', 0.25, 'exclude_local_m
     'distance_edges', [0 Inf]), m1), 'AbsTol', 1e-9);
 end
 
+function testDegreeBlockBoundaries(tc)
+% Bin and exclusion boundaries, cross-block edges of both signs and a dead voxel.
+t = [-1;1;0;0]; q = [0;0;-1;1];
+Y = [t, -t, t, q, -t, ones(size(t)), -q];
+xyz = [0:6; zeros(2,7)];
+o = struct('threshold',0,'sign',{{'negative','positive','absolute'}}, ...
+    'weight',{{'weighted','binary'}},'exclude_local_mm',2,'distance_edges',[0 2 4 Inf]);
+for block = [1 3 7 9]
+    o.block = block;
+    [D,maps] = seecat.conn.degree(Y,xyz,o);
+    tc.verifyEqual(D,bruteForce(Y,xyz,o,maps),'AbsTol',1e-12);
+end
+end
+
+function testDegreeFiniteDistanceBins(tc)
+% Open lower edges, closed upper edges, and the independent inclusive
+% minimum distance must apply identically to every requested map.
+t = [-1;1;0;0];
+Y = [t,-t,t,-t,t,-t,t];
+xyz = [0 1 2 3 5 5 12; zeros(2,7)];
+o = struct('threshold',0.2,'sign',{{'negative','positive','absolute'}}, ...
+    'weight',{{'weighted','binary'}},'distance_edges',[1 3 4 5 7],'block',3);
+for minimum = [0 2 3 4.5 8]
+    o.exclude_local_mm = minimum;
+    [D,maps] = seecat.conn.degree(Y,xyz,o);
+    tc.verifyEqual(D,bruteForce(Y,xyz,o,maps),'AbsTol',1e-12);
+end
+end
+
+function testAbsoluteDegreeMatchesDirectCalculation(tc)
+rng(29);
+Y = randn(37,23);
+Y(:,3) = -Y(:,1);
+Y(:,9) = 0;
+xyz = [1:23; zeros(2,23)];
+o = struct('sign',{{'absolute';'negative';'positive';'absolute'}}, ...
+    'weight',{{'weighted';'binary'}},'distance_edges',[0 4 9 Inf],'exclude_local_mm',2,'block',6);
+for threshold = [0 0.2]
+    o.threshold = threshold;
+    [D,maps] = seecat.conn.degree(Y,xyz,o);
+    count = 0;
+    for s = o.sign'
+        direct = o;
+        direct.sign = s;
+        [ref,labels] = seecat.conn.degree(Y,xyz,direct);
+        cols = count + (1:numel(labels));
+        tc.verifyEqual(maps(cols),labels);
+        binary = strcmp({labels.weight},'binary');
+        tc.verifyEqual(D(:,cols(binary)),ref(:,binary));
+        tc.verifyEqual(D(:,cols(~binary)),ref(:,~binary),'AbsTol',1e-12);
+        count = count + numel(labels);
+    end
+    tc.verifyEqual(count,24);
+end
+end
+
 function testSeedFc(tc)
 rng(2);
 T = 100;

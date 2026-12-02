@@ -37,6 +37,14 @@ else
     W = eye(n);
     Vw = eye(n);
 end
+% Vw is shared by every voxel. An exact identity has idempotent
+% residual projection, so both residual traces equal its rank.
+moments = struct();
+if ~isequal(Vw,eye(n))
+    moments.V2 = Vw * Vw;
+    moments.trV = trace(Vw);
+    moments.trV2 = trace(moments.V2);
+end
 hasImg = isfield(opt, 'Ximg') && ~isempty(opt.Ximg);
 
 if ~hasImg
@@ -45,25 +53,26 @@ if ~hasImg
     KWY = W * Y;
     beta = pKX * KWY;
     res = KWY - KX * beta;
-    [trRV, trRVRV] = traces(KX, Vw);
+    [trRV, trRVRV] = traces(KX, pKX, Vw, moments, rank(KX));
     G = struct('beta', beta, 'res', res, 'ResSS', sum(res .^ 2, 1), ...
         'trRV', trRV, 'trRVRV', trRVRV, 'erdf', trRV ^ 2 / trRVRV);
     ResMS = G.ResSS / trRV;
     for k = 1:numel(con)
-        G.con(k) = contrast(con(k), KX, pKX, beta, KWY, ResMS, Vw, G.erdf); %#ok<AGROW>
+        c = con(k);
+        [stat,effect,df1] = contrast(c,KX,pKX,beta,KWY,ResMS,Vw);
+        G.con(k) = finish(c.name,c.type,double(c.weights),[df1 G.erdf],stat,effect);
     end
     return
 end
 
 % Image covariates: one design per voxel, solved voxel by voxel. The
 % residual traces, and so the df, are computed for every voxel (they differ
-% when V is not the identity); every voxel must have a full-rank design
-% (seecat.stat.run_unit leaves out voxels where an image covariate is
-% constant or collinear). p values use each voxel's df; con.df(2) and
+% when V is not the identity). The design rank must agree across voxels.
+% seecat.stat.run_unit excludes voxels with constant or collinear image
+% covariates. p values use each voxel's df; con.df(2) and
 % G.erdf are the smallest (for random field theory, which takes one df).
 q = size(opt.Ximg, 3);
 p = size(X, 2) + q;
-rk = rank(W * [X, reshape(opt.Ximg(:, 1, :), n, q)]);
 beta = zeros(p, nVox);
 res = zeros(n, nVox);
 stat = zeros(numel(con), nVox);
@@ -76,14 +85,17 @@ for v = 1:nVox
     Xv = [X, reshape(opt.Ximg(:, v, :), n, q)];
     KX = W * Xv;
     pKX = pinv(KX);
-    if rank(KX) ~= rk
+    rankVoxel = rank(KX);
+    if v == 1
+        rk = rankVoxel;
+    elseif rankVoxel ~= rk
         error('SeeCAT:stat', ['The design has rank %d at voxel %d but %d at voxel 1 (an image ' ...
-            'covariate constant or collinear there); leave such voxels out first.'], rank(KX), v, rk);
+            'covariate constant or collinear there); leave such voxels out first.'], rankVoxel, v, rk);
     end
     KWY = W * Y(:, v);
     b = pKX * KWY;
     r = KWY - KX * b;
-    [trRV, trRVRV] = traces(KX, Vw, pKX);
+    [trRV, trRVRV] = traces(KX, pKX, Vw, moments, rankVoxel);
     erdf = trRV ^ 2 / trRVRV;
     beta(:, v) = b;
     res(:, v) = r;
@@ -92,10 +104,7 @@ for v = 1:nVox
     erdfV(v) = erdf;
     ResMS = sum(r .^ 2) / trRV;
     for k = 1:numel(con)
-        c = contrast(con(k), KX, pKX, b, KWY, ResMS, Vw, erdf);
-        stat(k, v) = c.stat;
-        effect(k, v) = c.effect;
-        df1(k, v) = c.df(1);
+        [stat(k,v),effect(k,v),df1(k,v)] = contrast(con(k), KX, pKX, b, KWY, ResMS, Vw);
     end
 end
 G = struct('beta', beta, 'res', res, 'ResSS', sum(res .^ 2, 1), ...
@@ -107,32 +116,34 @@ for k = 1:numel(con)
 end
 end
 
-function c = contrast(def, KX, pKX, beta, KWY, ResMS, Vw, erdf)
+function [stat,eff,df1] = contrast(def, KX, pKX, beta, KWY, ResMS, Vw)
 w = double(def.weights);
 if size(w, 2) ~= size(KX, 2)
     error('SeeCAT:stat', 'Contrast %s has %d weights; the design has %d columns.', def.name, size(w, 2), size(KX, 2));
 end
 % Estimable: the weights lie in the row space of the design
-if norm(w - w * pinv(KX) * KX, 'fro') > 1e-6 * max(1, norm(w, 'fro'))
+if norm(w - w * pKX * KX, 'fro') > 1e-6 * max(1, norm(w, 'fro'))
     error('SeeCAT:stat', 'Contrast %s is not estimable with this design.', def.name);
 end
 if strcmpi(def.type, 't')
     Bcov = pKX * Vw * pKX';
     eff = w * beta;
     stat = eff ./ sqrt(ResMS * (w * Bcov * w'));
-    df = [1 erdf];
+    df1 = 1;
 else
     % Extra sum of squares of the contrast's subspace of the design
     X1 = KX * pinv(KX' * KX) * w';
-    M = X1 * pinv(X1);
-    ESS = sum((M * KWY) .^ 2, 1);
-    trMV = trace(M * Vw);
-    trMVMV = trace(M * Vw * M * Vw);
+    % With orthonormal basis U, M = U*U'. The projected squared norm
+    % and both traces can be computed in the contrast subspace.
+    U = orth(X1);
+    ESS = sum((U' * KWY) .^ 2, 1);
+    C = U' * Vw * U;
+    trMV = trace(C);
+    trMVMV = trace(C * C);
     stat = (ESS / trMV) ./ ResMS;
     eff = nan(1, size(beta, 2));
-    df = [trMV ^ 2 / trMVMV, erdf];
+    df1 = trMV ^ 2 / trMVMV;
 end
-c = finish(def.name, def.type, w, df, stat, eff);
 end
 
 function c = finish(name, type, w, df, stat, eff, dfVox)
@@ -156,13 +167,13 @@ c = struct('name', name, 'type', lower(type), 'weights', w, 'df', df, ...
     'stat', stat, 'effect', eff, 'p', p, 'z', z);
 end
 
-function [trRV, trRVRV] = traces(KX, Vw, pKX)
-% tr(RV) and tr(RVRV), R = I - KX*pinv(KX), from p x p products (fast per voxel)
-if nargin < 3
-    pKX = pinv(KX);
+function [trRV, trRVRV] = traces(KX, pKX, Vw, moments, designRank)
+if ~isfield(moments,'V2')
+    trRV = size(KX,1) - designRank;
+    trRVRV = trRV;
+    return
 end
-B = pKX * Vw * KX;                                % p x p
-trRV = trace(Vw) - trace(B);
-VV = Vw * Vw;
-trRVRV = trace(VV) - 2 * trace(pKX * VV * KX) + trace(B * B);
+B = pKX * Vw * KX;
+trRV = moments.trV - trace(B);
+trRVRV = moments.trV2 - 2 * trace(pKX * moments.V2 * KX) + trace(B * B);
 end

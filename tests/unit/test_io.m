@@ -130,6 +130,39 @@ f = fullfile(tc.TestData.tmp, 'bad.nii');
 tc.verifyError(@() seecat.io.write_nii(zeros(3, 3, 3), grid([3 3 4], rasMat()), f), 'SeeCAT:write');
 end
 
+function testRefKeepsSelectedFrameGeometryAndOrder(tc)
+dim = [4 4 4];
+data = reshape(1:192, [dim 3]);
+f = fullfile(tc.TestData.tmp, 'frames.nii');
+g = fullfile(tc.TestData.tmp, 'offset.nii.gz');
+ref = grid(dim, rasMat());
+seecat.io.write_nii(data, ref, f);
+seecat.io.write_nii(data(:, :, :, 1) + 200, ref, g);
+shifted = ref.mat;
+shifted(1, 4) = shifted(1, 4) + ref.mat(1, 1);
+spm_get_space([f ',2'], shifted);
+[Z, H] = seecat.io.read_nii({f, g}, 'Ref', ref, 'Volumes', [4 2 3 2 1], 'Class', 'single');
+moved = zeros(dim);
+moved(2:end, :, :) = data(1:end-1, :, :, 2);
+expected = cat(4, data(:, :, :, 1) + 200, moved, data(:, :, :, 3), moved, data(:, :, :, 1));
+tc.verifyEqual(Z, single(expected));
+tc.verifyEqual([H.n], [1 1 2 1 3 1 4 1 5 1]);
+tc.verifyEqual(cat(3, H.mat), repmat(ref.mat, 1, 1, 5));
+tc.verifyFalse(isfield(H, 'private'));
+[~, source] = seecat.io.read_nii({f, g}, 'Volumes', [4 1]);
+tc.verifyEqual({source.fname}, {g f});
+tc.verifyTrue(all(arrayfun(@(h) isempty(h.private), source)));
+end
+
+function testGzipCleanupOnMissingNextFile(tc)
+[~, uniqueName] = fileparts(tempname);
+name = [uniqueName '.nii'];
+f = fullfile(tc.TestData.tmp, [name '.gz']);
+seecat.io.write_nii(ones(3, 3, 3), grid([3 3 3], rasMat()), f);
+tc.verifyError(@() seecat.io.read_nii({f, [f '.missing']}), 'SeeCAT:read');
+tc.verifyEmpty(dir(fullfile(tempdir, '*', '0001', name)));
+end
+
 %% Helpers -------------------------------------------------------------------
 
 function h = grid(dim, M)

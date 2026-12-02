@@ -19,8 +19,8 @@ function [D, maps] = degree(Y, xyz, opt)
 % applied (absolute: |r|; negative: -r, then < 0 set to 0), r < threshold
 % set to 0, binary counts what is left, weighted sums it. The voxel itself
 % is excluded by distance (d = 0 is in no bin). Voxels without variance
-% have no connections. Correlations are computed a block of rows at a
-% time, so memory is block x V.
+% have no connections. Off-diagonal blocks are evaluated once for both endpoints.
+% Correlation and distance arrays are at most block x block.
 
 opt = defaults(opt);
 [T, V] = size(Y);
@@ -43,41 +43,74 @@ end
 D = zeros(V, numel(maps));
 needDist = opt.exclude_local_mm > 0 || ~isequal(opt.distance_edges, [0 Inf]);
 xyz = double(xyz);
+signs = unique(opt.sign,'stable');
+combineAbsolute = opt.threshold >= 0 && all(ismember({'positive','negative','absolute'},signs));
+if combineAbsolute
+    signs(strcmp(signs,'absolute')) = [];
+end
+nBins = numel(opt.distance_edges)-1;
+% Select columns by their published map definitions, including duplicates.
+mapColumns = cell(nBins,numel(signs));
+for b = 1:nBins
+    for si = 1:numel(signs)
+        mapColumns{b,si} = find([maps.lo] == opt.distance_edges(b) & [maps.hi] == opt.distance_edges(b+1) & strcmp({maps.sign},signs{si}));
+    end
+end
 for j0 = 1:opt.block:V
     j = j0:min(j0 + opt.block - 1, V);
-    R = Z(:, j)' * Z;                          % numel(j) x V
-    if needDist
-        dist = sqrt(max(sum(xyz(:, j) .^ 2, 1)' + sum(xyz .^ 2, 1) - 2 * xyz(:, j)' * xyz, 0));
-        local = dist < opt.exclude_local_mm;
-    else
-        R(sub2ind(size(R), 1:numel(j), j)) = 0;   % self (d = 0, in no bin)
-    end
-    for s = unique({maps.sign}, 'stable')
-        switch s{1}
-            case 'positive'
-                S = R;
-            case 'absolute'
-                S = abs(R);
-            case 'negative'
-                S = -R;
+    left = Z(:,j);
+    for h0 = j0:opt.block:V
+        h = h0:min(h0 + opt.block - 1, V);
+        R = left' * Z(:,h);
+        diagonal = h0 == j0;
+        if diagonal
+            R(1:numel(j)+1:end) = 0;
         end
-        S(S < opt.threshold) = 0;
         if needDist
-            S(local) = 0;
+            dist = sqrt((xyz(1,j)' - xyz(1,h)).^2 + ...
+                        (xyz(2,j)' - xyz(2,h)).^2 + ...
+                        (xyz(3,j)' - xyz(3,h)).^2);
         end
-        for k = find(strcmp({maps.sign}, s{1}))
-            m = maps(k);
+        for b = 1:nBins
+            band = R;
             if needDist
-                in = dist > m.lo & dist <= m.hi;
-            else
-                in = true;
+                inside = dist > opt.distance_edges(b) & dist <= opt.distance_edges(b+1);
+                if opt.exclude_local_mm > opt.distance_edges(b)
+                    inside = inside & dist >= opt.exclude_local_mm;
+                end
+                band(~inside) = 0;
             end
-            if strcmp(m.weight, 'binary')
-                D(j, k) = sum((S > 0) & in, 2);
-            else
-                D(j, k) = sum(S .* in, 2);
+            for si = 1:numel(signs)
+                switch signs{si}
+                    case 'positive'
+                        S = band;
+                    case 'absolute'
+                        S = abs(band);
+                    case 'negative'
+                        S = -band;
+                end
+                S(S < opt.threshold) = 0;
+                for k = mapColumns{b,si}
+                    if strcmp(maps(k).weight, 'binary')
+                        values = S > 0;
+                    else
+                        values = S;
+                    end
+                    D(j,k) = D(j,k) + sum(values,2,'double');
+                    if ~diagonal
+                        D(h,k) = D(h,k) + sum(values,1,'double')';
+                    end
+                end
             end
         end
+    end
+end
+if combineAbsolute
+    for k = find(strcmp({maps.sign},'absolute'))
+        sameMap = strcmp({maps.weight},maps(k).weight) & [maps.lo] == maps(k).lo & [maps.hi] == maps(k).hi;
+        pos = find(sameMap & strcmp({maps.sign},'positive'),1);
+        neg = find(sameMap & strcmp({maps.sign},'negative'),1);
+        D(:,k) = D(:,pos) + D(:,neg);
     end
 end
 D(dead, :) = 0;
@@ -91,7 +124,7 @@ for f = fieldnames(d)'
         opt.(f{1}) = d.(f{1});
     end
 end
-opt.sign = cellstr(opt.sign);
-opt.weight = cellstr(opt.weight);
+opt.sign = reshape(cellstr(opt.sign),1,[]);
+opt.weight = reshape(cellstr(opt.weight),1,[]);
 opt.distance_edges = opt.distance_edges(:)';
 end

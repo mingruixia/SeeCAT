@@ -56,6 +56,41 @@ for v = [1 17 40]
 end
 end
 
+function testImageFWithRedundantContrast(tc)
+rng(41);
+n = 19; nv = 5;
+x = randn(n,1);
+X = [ones(n,1),x,x];
+C = randn(n,nv);
+Y = randn(n,nv);
+% Redundant design columns and contrast rows, with an estimable F test.
+w = [0 1 1 0; 0 0 0 1; 0 2 2 0];
+con = struct('name','Fjoint','type','F','weights',w);
+for covariance = {eye(n),toeplitz(0.65.^(0:n-1))}
+    V = covariance{1};
+    G = seecat.stat.glm(Y,X,con,struct('V',V,'Ximg',C));
+    W = sqrtm(inv(V));
+    W = real(W).*(abs(W)>1e-6);
+    Vw = W*V*W';
+    numdf = zeros(1,nv);
+    for v = 1:nv
+        A = W*[X,C(:,v)];
+        R = eye(n)-A*pinv(A);
+        U = A*pinv(A'*A)*w';
+        M = U*pinv(U);
+        y = W*Y(:,v);
+        trRV = trace(R*Vw);
+        df = trRV^2 / trace(R*Vw*R*Vw);
+        numdf(v) = trace(M*Vw)^2 / trace(M*Vw*M*Vw);
+        F = (sum((M*y).^2)/trace(M*Vw)) / (sum((R*y).^2)/trRV);
+        tc.verifyEqual(G.con.stat(v),F,'AbsTol',1e-10);
+        tc.verifyEqual(G.erdf_voxel(v),df,'AbsTol',1e-10);
+        tc.verifyEqual(G.con.p(v),seecat.stat.f_tail(F,numdf(v),df),'AbsTol',1e-10);
+    end
+    tc.verifyEqual(G.con.df(1),max(numdf),'AbsTol',1e-10);
+end
+end
+
 function testDesignCodingAndContrasts(tc)
 maps = table({'a'; 'b'; 'c'; 'd'; 'e'; 'f'}, {'1'; '2'; '3'; '4'; '5'; '6'}, repmat({''}, 6, 1), ...
     {'P'; 'C'; 'P'; 'C'; 'P'; 'C'}, [20; 30; 40; 50; 60; 70], {'F'; 'M'; 'M'; 'F'; 'M'; 'M'}, ...

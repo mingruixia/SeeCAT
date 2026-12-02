@@ -49,21 +49,17 @@ for i = 1:numel(files)
         if isempty(tmpDir)
             tmpDir = tempname;
             mkdir(tmpDir);
+            cleanup = onCleanup(@() removeTmp(tmpDir)); %#ok<NASGU>
         end
         d = fullfile(tmpDir, sprintf('%04d', i));
         local(i) = gunzip(files{i}, d);
     end
 end
-cleanup = onCleanup(@() removeTmp(tmpDir)); %#ok<NASGU>
 
 % Volume list: file index and volume index within the file
 V = cell(numel(local), 1);
 for i = 1:numel(local)
     v = spm_vol(local{i});
-    for k = 1:numel(v)
-        v(k).fname = files{i};
-        v(k).private = [];
-    end
     V{i} = v(:);
 end
 nPerFile = cellfun(@numel, V);
@@ -86,8 +82,7 @@ if ~isempty(opt.Ref)
     dim = ref.dim(1:3);
     Y = zeros([dim numel(sel)], opt.Class);
     for k = 1:numel(sel)
-        h = spm_vol(local{fileOf(k)});
-        Y(:, :, :, k) = seecat.io.resample(h(volOf(k)), ref, opt.Interp);
+        Y(:, :, :, k) = seecat.io.resample(V(k), ref, opt.Interp);
     end
     R = rmfield(ref, intersect(fieldnames(ref), {'private'}));
     R.n = [1 1];
@@ -98,6 +93,11 @@ if ~isempty(opt.Ref)
     return
 end
 
+% Expose source names and drop handles to temporary uncompressed files.
+for k = 1:numel(V)
+    V(k).fname = files{fileOf(k)};
+    V(k).private = [];
+end
 dim = V(1).dim(1:3);
 for k = 2:numel(V)
     if ~isequal(V(k).dim(1:3), dim)
