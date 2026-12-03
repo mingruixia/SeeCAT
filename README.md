@@ -6,7 +6,7 @@ connectivity, voxel-wise degree centrality, connectivity gradients,
 multi-site harmonisation, group statistics and viewing,
 from a BIDS dataset to BIDS-derivatives outputs.
 
-Version 2.0 is a rewrite. It needs only SPM, and no longer uses other toolboxes or
+Version 2.0 is a rewrite. The core pipelines use SPM and no longer use
 the `FunImgARW…` folder layout of 1.x.
 
 ## Development
@@ -25,6 +25,7 @@ the `FunImgARW…` folder layout of 1.x.
   is needed; the Parallel Computing Toolbox is optional, for running
   subjects in parallel.
 - SPM25, or SPM12 r7771 or later.
+- Optional harmonisation models: DeRed uses a dedicated Python environment. HERON uses the authors’ Python code, compatible PyTorch environment and trained checkpoint.
 - Optional: BrainNet Viewer 2.0, for surface and network figures.
 
 dcm2niix (for importing DICOM) is included in the release zip.
@@ -83,8 +84,10 @@ seecat.viewer('group/.../..._stat-t_statmap.nii.gz')
 | `fc` | seed-based connectivity maps (r and Fisher z) |
 | `degree` | voxel-wise degree and strength |
 | `gradient` | connectivity gradients (diffusion map embedding, as BrainSpace) on voxel or atlas nodes, aligned across runs |
-| `harmonize` | multi-site harmonisation: ICA-DP with subject ICA loadings, optional DeRed paired-site training and model reuse for structural PNG slices, and per-subject maps with ComBat (parametric, non-parametric, no EB, location only), ComBat-GAM, CovBat, linear regression |
+| `harmonize` | multi-site harmonisation: ICA-DP and ICA-DP2 for maps with subject ICA loadings, DeRed paired-site training and model reuse for structural PNG slices, HERON reference-conditioned inference for structural T1 images, and per-subject maps with ComBat (parametric, non-parametric, no EB, location only), ComBat-GAM, CovBat, linear regression |
 | `stat` | GLM group statistics (one-sample, two-sample, paired, ANOVA, regression) with RFT, FDR and TFCE (permutation) inference |
+
+For step-by-step input preparation, model choices, and output formats, see the Harmonize section in the [English manual](Doc/manual/en/index.html#s6-9) or [中文手册](Doc/manual/zh/index.html#s6-9).
 
 Import to BIDS: `seecat.bids.from_dicom(dicom_dir, bids_dir)` converts DICOM
 folders, and `seecat.bids.from_nifti(nifti_dir, bids_dir)` organises NIfTI

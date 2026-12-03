@@ -37,12 +37,20 @@ cfg.dered_validation_dir = '';     % optional target scans matched to the applic
 cfg.dered_store_id_hashes = false;   % opt in to storing participant linkage in a reusable model
 cfg.dered_epochs = 100;            % SeeCAT starting value; validate in held-out subjects
 cfg.dered_bundle = '';             % saved SeeCAT model including target site factors
+cfg.heron_python = '';
+cfg.heron_repo = '';
+cfg.heron_checkpoint = '';
+cfg.heron_reference_list = '';
+cfg.heron_site = '';
+cfg.heron_subject = '';
+cfg.ica_dp2_screen = {};           % optional scheme 2 screening columns (A_set)
+cfg.ica_dp2_ires = [];             % repeatability index per ICA component (scheme 2)
 cfg.mask = 'gm';                   % voxels harmonised: 'gm', 'brain' or a mask file (and non-zero in every map)
 cfg.label = 'ComBat';              % appended to the desc label of the outputs
 
 cfg.qc_exclusions = true;         % leave out runs excluded in reports/qc_exclusions.tsv
 v = seecat.util.validators;
-methods = {'combat', 'combat_nonparam', 'combat_noeb', 'combat_mean', 'combat_gam', 'covbat', 'lm', 'ica_dp', 'dered'};
+methods = {'combat', 'combat_nonparam', 'combat_noeb', 'combat_mean', 'combat_gam', 'covbat', 'lm', 'ica_dp', 'ica_dp2', 'dered', 'heron'};
 spec = [
     {
     'pipeline',     @(x) isequal(x, 'harmonize'),                  '''harmonize'''
@@ -70,6 +78,14 @@ spec = [
     'dered_python', v.text, 'a Python executable path'
     'dered_weights', v.text, 'the DeRed weights directory'
     'dered_orientation', v.oneof({'coronal','sagittal','transverse'}), 'coronal, sagittal or transverse'
+    'heron_python', v.text, 'Python executable'
+    'heron_repo', v.text, 'HERON code folder'
+    'heron_checkpoint', v.text, 'Trained checkpoint'
+    'heron_reference_list', v.text, 'Reference datalist'
+    'heron_site', v.text, 'Reference site ID'
+    'heron_subject', v.text, 'Reference subject ID'
+    'ica_dp2_screen', @(x) iscellstr(x) && numel(unique(x)) == numel(x), 'unique ICA screening columns'
+    'ica_dp2_ires', @(x) isnumeric(x) && isreal(x) && (isempty(x) || isvector(x)) && all(isfinite(x(:))), 'finite component repeatability scores'
     'mask',         @(x) v.text(x) && (any(strcmp(x, {'gm', 'brain'})) || exist(x, 'file') == 2), '''gm'', ''brain'' or a mask file'
     'label',        @(x) v.text(x) && ~isempty(regexp(x, '^[a-zA-Z0-9]+$', 'once')), 'letters and digits'
     'qc_exclusions', v.flag, 'true or false'

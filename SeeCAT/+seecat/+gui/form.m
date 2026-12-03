@@ -143,6 +143,9 @@ H.grid = g;
         active = ~startsWith(secs, 'DeRed') | ...
             (dered & (strcmp(secs,'DeRed') | (train & strcmp(secs,'DeRed training')) | ...
             (~train & strcmp(secs,'DeRed existing model'))));
+        active(strcmp(secs,'HERON')) = strcmp(ctl{method}.Value,'heron');
+        active(strcmp(secs,'ICA-DP2')) = strcmp(ctl{method}.Value,'ica_dp2');
+        active(strcmp(secs,'Analyze')) = ~strcmp(ctl{method}.Value,'heron');
         heights = baseHeights .* active;
         for cidx = 1:numel(cards)
             cards(cidx).Visible = active(cidx);
@@ -429,6 +432,10 @@ help();
 end
 
 function v = readControl(f, c, old)
+if ismember(f.path,{'heron_site','heron_subject'})
+    v = strtrim(c.Value);  % IDs may have significant leading zeros.
+    return
+end
 switch f.widget
     case {'flag', 'choice'}
         v = c.Value;

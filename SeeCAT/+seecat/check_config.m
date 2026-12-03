@@ -28,7 +28,7 @@ for i = 1:size(spec, 1)
     end
 end
 
-if isequal(cfg.pipeline,'harmonize') && isfield(cfg,'method') && ~strcmp(cfg.method,'dered') && ...
+if isequal(cfg.pipeline,'harmonize') && isfield(cfg,'method') && ~ismember(cfg.method,{'dered','heron'}) && ...
         isfield(cfg,'maps') && isstruct(cfg.maps) && isempty(fieldnames(cfg.maps))
     msgs{end+1} = 'maps needs at least one entity selector.';
 end

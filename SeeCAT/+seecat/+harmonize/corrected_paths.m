@@ -12,6 +12,12 @@ done = jsondecode(stamp);
 options = seecat.util.plan_fields(cfg);
 options = rmfield(options,{'n_workers','overwrite','keep_work'});
 same = strcmp(done.config_hash,seecat.util.hash(options));
+% Legacy configurations precede the model-specific ICA-DP2 and HERON options.
+if ~same && ~ismember(cfg.method,{'ica_dp2','heron'})
+    keys = fieldnames(options);
+    options = rmfield(options,keys(startsWith(keys,'ica_dp2_') | startsWith(keys,'heron_')));
+    same = strcmp(done.config_hash,seecat.util.hash(options));
+end
 % Earlier NIfTI markers predate one or both optional DeRed settings.
 if ~same
     options = rmfield(options,'dered_store_id_hashes');

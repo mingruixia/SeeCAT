@@ -19,6 +19,10 @@ function result = run_unit(unit, cfg, log)
 % A site effect check (share of voxels with a site effect at p < 0.05,
 % F test adjusted for the kept effects) is written before and after.
 
+if strcmp(cfg.method,'heron')
+    result = seecat.harmonize.heron_run(unit,cfg,log);
+    return
+end
 if strcmp(cfg.method,'dered')
     result = seecat.harmonize.dered_run(unit,cfg,log);
     return
@@ -80,6 +84,15 @@ switch cfg.method
         info.loading_columns = cfg.ica_loadings;
         log('ICA-DP selected %d of %d components, removed rank %d', ...
             numel(info.selected_components),numel(cfg.ica_loadings),info.removed_rank);
+    case 'ica_dp2'
+        screen = [];
+        if ~isempty(cfg.ica_dp2_screen), screen = maps{:,cfg.ica_dp2_screen}; end
+        [H,info] = seecat.harmonize.icadp2(Y,site,maps{:,cfg.ica_loadings},mod,screen,cfg.ica_dp2_ires);
+        info.loading_columns = cfg.ica_loadings;
+        info.screening_columns = cfg.ica_dp2_screen;
+        if isempty(info.screening_columns), info.screening_columns = cfg.ica_loadings; end
+        log('ICA-DP2 scheme %d selected %d of %d components; removed rank %d', ...
+            info.scheme,numel(info.selected_components),numel(cfg.ica_loadings),info.removed_rank);
     case 'lm'
         opt.eb = false;
         opt.mean_only = true;
@@ -119,8 +132,8 @@ report.n_voxels = nnz(mask);
 report.dropped = unit.dropped;
 report.site_effect_before = before;
 report.site_effect_after = after;
-if strcmp(cfg.method,'ica_dp')
-    report.ica_dp = info;
+if ismember(cfg.method,{'ica_dp','ica_dp2'})
+    report.(cfg.method) = info;
 else
     report.covbat = info;
 end

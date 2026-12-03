@@ -8,6 +8,8 @@
 - Degree computes each off-diagonal correlation block once and accumulates both endpoints. When all three signs are requested, it reuses the positive and negative maps for absolute degree and strength. Distance intervals are evaluated once per block and shared across output maps. Public-data subset timings and numerical comparisons are in [the performance notes](Doc/design/performance.md).
 
 ### Added
+- Harmonize supports both ICA-DP2 schemes and HERON inference with a pretrained checkpoint and a selected reference subject. The English and Chinese HTML manuals describe input preparation and the GUI workflow.
+- Export a shareable DeRed model with `strip_training_ids.py original-model.zip model-for-sharing.zip` from the script directory.
 - New DeRed models omit training participant ID hashes by default. Opt in for overlap checks on model reuse. Salted hashes in a shared model can identify predictable IDs. Paired validation now reports saved foreground pixel changes and unchanged participant counts.
 - Post-harmonization site counts describe the fitted cohort. Fitting site means may itself drive these counts to zero.
 - Retained work directories from the old `work_dir/<pipeline>/<unit>` layout are no longer reused or automatically cleaned after upgrading.

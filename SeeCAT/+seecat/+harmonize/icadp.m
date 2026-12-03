@@ -44,15 +44,7 @@ switch correction
     otherwise
         error('SeeCAT:harmonize','Unknown ICA-DP correction method.');
 end
-effects = L(:,selected);
-keep = orth([ones(n,1), double(protected)]);
-residual = effects - keep*(keep'*effects);
-% Use the original loading scale to discard roundoff when a selected
-% component lies entirely in the protected subspace.
-[U,S,~] = svd(residual,'econ');
-tol = max(size(L))*eps(max(norm(effects,'fro'),realmin));
-basis = U(:,diag(S)>tol);
-H = Y - basis*(basis'*Y);
+[H,removed] = seecat.harmonize.ica_project(Y,L,selected,protected);
 info = struct('alpha',alpha,'correction',correction,'p_values',p,'adjusted_p_values',adjusted, ...
-    'selected_components',selected,'removed_rank',size(basis,2));
+    'selected_components',selected,'removed_rank',removed);
 end

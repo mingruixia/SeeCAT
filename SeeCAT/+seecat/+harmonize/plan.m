@@ -5,6 +5,10 @@ function [units, cfg] = plan(cfg)
 % originals; the report goes to <output_dir>/group/<unit>/, the unit being
 % harmonize<label>_<maps>_<hash>, e.g. harmonizeComBat_PCCz_1a2b3c4d for maps
 % desc PCC, stat z (see unitId below).
+if strcmp(cfg.method,'heron')
+    [units,cfg] = seecat.harmonize.heron_plan(cfg);
+    return
+end
 if strcmp(cfg.method,'dered')
     if strcmp(cfg.label,'ComBat'), cfg.label = 'DeRed'; end
     [units,cfg] = seecat.harmonize.dered_plan(cfg);
@@ -13,20 +17,39 @@ end
 if isempty(fieldnames(cfg.maps))
     error('SeeCAT:harmonize','Select the maps to harmonise.');
 end
-if strcmp(cfg.method,'ica_dp')
+if ismember(cfg.method,{'ica_dp','ica_dp2'})
     if isempty(cfg.ica_loadings) || ~isempty(cfg.ref_site)
         error('SeeCAT:harmonize','ICA-DP requires ICA loading columns and a blank reference site.');
     end
-    if strcmp(cfg.label,'ComBat'), cfg.label = 'ICADP'; end
+    if strcmp(cfg.method,'ica_dp2')
+        m = numel(cfg.ica_loadings);
+        if ~isempty(cfg.ica_dp2_screen) && (isempty(cfg.ica_dp2_ires) || numel(cfg.ica_dp2_screen) ~= m)
+            error('SeeCAT:harmonize','Separate screening columns require scheme 2 and must match the projection column count.');
+        end
+        if ~isempty(cfg.ica_dp2_ires) && (numel(cfg.ica_dp2_ires) ~= m || m < 3)
+            error('SeeCAT:harmonize','Scheme 2 requires at least three components and one IRes score per loading column.');
+        end
+        if strcmp(cfg.label,'ComBat')
+            cfg.label = 'ICADP2';
+            if ~isempty(cfg.ica_dp2_ires), cfg.label = 'ICADP2S2'; end
+        end
+    elseif strcmp(cfg.label,'ComBat')
+        cfg.label = 'ICADP';
+    end
 end
 if strcmp(cfg.method, 'combat_gam') && isempty(cfg.nonlinear)
     error('SeeCAT:harmonize', 'combat_gam needs "nonlinear" (e.g. age): the covariates fitted as splines.');
 end
 cols = unique([{cfg.site}, cfg.covariates(:)', cfg.nonlinear(:)'], 'stable');
-if strcmp(cfg.method,'ica_dp'), cols = union(cols,cfg.ica_loadings,'stable'); end
+if ismember(cfg.method,{'ica_dp','ica_dp2'}), cols = union(cols,cfg.ica_loadings,'stable'); end
+if strcmp(cfg.method,'ica_dp2'), cols = union(cols,cfg.ica_dp2_screen,'stable'); end
 [maps, dropped, root] = seecat.bids.select_maps(cfg.input_dir, seecat.bids.map_selector(cfg), cfg.subjects, cfg.participants, cols, ...
     cfg.qc_exclusions);
-if strcmp(cfg.method,'ica_dp')
+if ismember(cfg.method,{'ica_dp','ica_dp2'})
+    if strcmp(cfg.method,'ica_dp2') && ~isempty(cfg.ica_dp2_screen) && ...
+            ~all(varfun(@isnumeric,maps(:,cfg.ica_dp2_screen),'OutputFormat','uniform'))
+        error('SeeCAT:harmonize','ICA-DP2 screening columns must be numeric.');
+    end
     if numel(unique(maps.sub)) ~= height(maps) || ~all(varfun(@isnumeric,maps(:,cfg.ica_loadings),'OutputFormat','uniform'))
         error('SeeCAT:harmonize','ICA-DP needs one selected map per subject and numeric ICA loading columns.');
     end

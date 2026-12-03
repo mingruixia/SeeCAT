@@ -4,6 +4,9 @@ function R = analyze(cfg,compare)
 %   R = seecat.harmonize.analyze(cfg,true);  % before, R.after and signed R.delta_eta2
 % Rows of R.keep correspond to R.index on the original NIfTI grid.
 if nargin < 2, compare = false; end
+if strcmp(cfg.method,'heron')
+    error('SeeCAT:analyze','HERON produces normalized image stacks without NIfTI spatial metadata. Analyze requires registered NIfTI maps.');
+end
 if compare && strcmp(cfg.method,'dered')
     error('SeeCAT:analyze','DeRed uses matched PNG slices. Evaluate independent paired travellers against their target-site scans.');
 end

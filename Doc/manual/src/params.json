@@ -1537,7 +1537,7 @@
       "advanced": false,
       "widget": "folder",
       "default": "",
-      "help": "The SeeCAT derivatives folder with the per-subject maps to harmonise (output of Seed FC, Degree or Gradients), e.g. D:/study/bids/derivatives/seecat. The harmonised maps are written next to the originals unless Output folder is set. For DeRed choose the PNG data root containing the source site. Use curated slices; BIDS QC exclusions apply only to map methods.",
+      "help": "The SeeCAT derivatives folder with the per-subject maps to harmonise (output of Seed FC, Degree or Gradients), e.g. D:/study/bids/derivatives/seecat. The harmonised maps are written next to the originals unless Output folder is set. For DeRed choose the PNG data root containing the source site. For HERON choose the folder containing the test preprocessed_datalist.json. Use curated inputs; BIDS QC exclusions apply only to map methods.",
       "choices": []
     },
     {
@@ -1577,7 +1577,7 @@
       "advanced": false,
       "widget": "choice",
       "default": "combat",
-      "help": "ica_dp: dual projection using subject ICA loadings and protected covariates.\ndered: train a site-pair model using matched slices, or reuse a model fitted for these sites. Clear Maps and set the DeRed options.\ncombat (default): ComBat with parametric empirical Bayes (Johnson et al. 2007; Fortin et al. 2017, 2018). Site differences in the mean and variance of every voxel are removed; the estimates borrow strength across voxels, which helps small sites. Same results as neuroCombat.\ncombat_nonparam: empirical Bayes without assuming a distribution for the site effects; slower (prior from up to 5000 other voxels).\ncombat_noeb: location and scale per voxel without shrinkage; for large sites.\ncombat_mean: site means only, variances left as they are.\ncombat_gam: ComBat with the Nonlinear covariates (e.g. age) kept as natural cubic splines with Spline df degrees of freedom, fitted by least squares; for wide age ranges. In the spirit of ComBat-GAM (Pomponio et al. 2020), but not the same as neuroHarmonize, which fits penalised GAMs and chooses the smoothness itself.\ncovbat: CovBat (Chen et al. 2022): ComBat, then also the site differences in how voxels co-vary are removed.\nlm: linear regression; site means removed with the covariates in the model, no empirical Bayes or scaling.\n\nSmall sites (fewer than about 20 subjects each): the variance adjustment of combat, combat_nonparam, combat_noeb, combat_gam and covbat can make later tests of the kept covariates too liberal (Nygaard et al. 2016). In the manual's example (3 sites of 10, simulated age) a GM-age regression found 3 false clusters after combat and none after combat_mean or lm. Prefer combat_mean or lm for small samples; the log warns.",
+      "help": "heron: choose the folder containing the application preprocessed_datalist.json and complete the HERON panel.\nica_dp2: Kruskal-Wallis with BH FDR at 0.05, optionally screened by ICA repeatability.\nica_dp: dual projection using subject ICA loadings and protected covariates.\ndered: train a site-pair model using matched slices, or reuse a model fitted for these sites. Clear Maps and set the DeRed options.\ncombat (default): ComBat with parametric empirical Bayes (Johnson et al. 2007; Fortin et al. 2017, 2018). Site differences in the mean and variance of every voxel are removed; the estimates borrow strength across voxels, which helps small sites. Same results as neuroCombat.\ncombat_nonparam: empirical Bayes without assuming a distribution for the site effects; slower (prior from up to 5000 other voxels).\ncombat_noeb: location and scale per voxel without shrinkage; for large sites.\ncombat_mean: site means only, variances left as they are.\ncombat_gam: ComBat with the Nonlinear covariates (e.g. age) kept as natural cubic splines with Spline df degrees of freedom, fitted by least squares; for wide age ranges. In the spirit of ComBat-GAM (Pomponio et al. 2020), but not the same as neuroHarmonize, which fits penalised GAMs and chooses the smoothness itself.\ncovbat: CovBat (Chen et al. 2022): ComBat, then also the site differences in how voxels co-vary are removed.\nlm: linear regression; site means removed with the covariates in the model, no empirical Bayes or scaling.\n\nSmall sites (fewer than about 20 subjects each): the variance adjustment of combat, combat_nonparam, combat_noeb, combat_gam and covbat can make later tests of the kept covariates too liberal (Nygaard et al. 2016). In the manual's example (3 sites of 10, simulated age) a GM-age regression found 3 false clusters after combat and none after combat_mean or lm. Prefer combat_mean or lm for small samples; the log warns.",
       "choices": [
         "combat",
         "combat_nonparam",
@@ -1587,7 +1587,9 @@
         "covbat",
         "lm",
         "ica_dp",
-        "dered"
+        "ica_dp2",
+        "dered",
+        "heron"
       ]
     },
     {
@@ -1647,7 +1649,7 @@
       "advanced": false,
       "widget": "labels",
       "default": "",
-      "help": "ICA-DP: numeric subject loadings from a common ICA, one participants.tsv column per component, one map per subject.",
+      "help": "ICA-DP / ICA-DP2: numeric subject loadings from a common ICA, one participants.tsv column per component, one map per subject.",
       "choices": []
     },
     {
@@ -1657,7 +1659,7 @@
       "advanced": true,
       "widget": "number",
       "default": "0.05",
-      "help": "ICA-DP component selection alpha, strictly between 0 and 1 (default 0.05).",
+      "help": "Original ICA-DP only: component selection alpha, strictly between 0 and 1 (default 0.05).",
       "choices": []
     },
     {
@@ -1667,12 +1669,92 @@
       "advanced": true,
       "widget": "choice",
       "default": "bonferroni",
-      "help": "Bonferroni controls family-wise error across components. FDR controls the false discovery rate; none uses each raw p-value.",
+      "help": "Original ICA-DP only. Bonferroni controls family-wise error across components. FDR controls the false discovery rate; none uses each raw p-value.",
       "choices": [
         "bonferroni",
         "fdr_bh",
         "none"
       ]
+    },
+    {
+      "path": "ica_dp2_screen",
+      "label": "Screening columns (optional)",
+      "section": "ICA-DP2",
+      "advanced": false,
+      "widget": "labels",
+      "default": "",
+      "help": "For scheme 2, supply A_set columns in the same component order as ICA loading columns. Empty uses the projection loadings for screening.",
+      "choices": []
+    },
+    {
+      "path": "ica_dp2_ires",
+      "label": "Repeatability scores",
+      "section": "ICA-DP2",
+      "advanced": false,
+      "widget": "text",
+      "default": "",
+      "help": "Leave blank for scheme 1. For scheme 2, enter one IRes number per ICA component (at least three), in loading order.",
+      "choices": []
+    },
+    {
+      "path": "heron_python",
+      "label": "Python executable",
+      "section": "HERON",
+      "advanced": false,
+      "widget": "file",
+      "default": "",
+      "help": "Python in the HERON environment with PyTorch, MONAI and NumPy.",
+      "choices": []
+    },
+    {
+      "path": "heron_repo",
+      "label": "HERON code folder",
+      "section": "HERON",
+      "advanced": false,
+      "widget": "folder",
+      "default": "",
+      "help": "Select the author checkout containing Infer.py.",
+      "choices": []
+    },
+    {
+      "path": "heron_checkpoint",
+      "label": "Trained checkpoint",
+      "section": "HERON",
+      "advanced": false,
+      "widget": "file",
+      "default": "",
+      "help": "The compatible HERON decoder checkpoint (.pt) with both encoders.",
+      "choices": []
+    },
+    {
+      "path": "heron_reference_list",
+      "label": "Reference datalist",
+      "section": "HERON",
+      "advanced": false,
+      "widget": "file",
+      "default": "",
+      "help": "Preprocessed HERON JSON list with train records for the chosen reference.",
+      "choices": []
+    },
+    {
+      "path": "heron_site",
+      "label": "Reference site ID",
+      "section": "HERON",
+      "advanced": false,
+      "widget": "text",
+      "default": "",
+      "help": "Exact site value in the reference datalist.",
+      "choices": []
+    },
+    {
+      "path": "heron_subject",
+      "label": "Reference subject ID",
+      "section": "HERON",
+      "advanced": false,
+      "widget": "text",
+      "default": "",
+      "help": "Exact subject at the reference site. The same reference is used for all application scans.",
+      "choices": []
     },
     {
       "path": "dered_mode",
@@ -1808,7 +1890,7 @@
       "advanced": false,
       "widget": "text",
       "default": "ComBat",
-      "help": "Added to the desc label of each map, e.g. desc-PCC -> desc-PCCComBat (default ComBat). ICA-DP and DeRed use ICADP and DeRed when this field has its default. Use another label to keep the results of different methods apart (e.g. CovBat). In Statistics, choose Map PCCComBat.",
+      "help": "Added to the desc label of each map, e.g. desc-PCC -> desc-PCCComBat (default ComBat). Default model labels include ICADP, ICADP2, ICADP2S2, DeRed and HERON. Use another label to keep the results of different methods apart (e.g. CovBat). In Statistics, choose Map PCCComBat.",
       "choices": []
     },
     {
