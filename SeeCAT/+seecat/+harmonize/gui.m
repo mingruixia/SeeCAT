@@ -76,10 +76,10 @@ F(end+1) = f('ica_correction','ICA multiple comparisons','choice','Model','advan
 F(end+1) = f('ica_dp2_screen','Screening columns (optional)','labels','ICA-DP2','help', ...
     'For scheme 2, supply A_set columns in the same component order as ICA loading columns. Empty uses the projection loadings for screening.');
 F(end+1) = f('ica_dp2_ires','Repeatability scores','text','ICA-DP2','help', ...
-    'Leave blank for scheme 1. For scheme 2, enter one IRes number per ICA component (at least three), in loading order.');
+    'Leave blank for scheme 1. For scheme 2, enter one IRes per component in loading order (at least three). With 3–5 components the cutoff is the minimum, so all pass the IRes filter.');
 F(end+1) = f('heron_python','Python executable','file','HERON','help','Python in the HERON environment with PyTorch, MONAI and NumPy.');
-F(end+1) = f('heron_repo','HERON code folder','folder','HERON','help','Select the author checkout containing Infer.py.');
-F(end+1) = f('heron_checkpoint','Trained checkpoint','file','HERON','help','The compatible HERON decoder checkpoint (.pt) with both encoders.');
+F(end+1) = f('heron_repo','HERON code folder','folder','HERON','help','Select a trusted checkout of the HERON Pretrained_weights release. Its Infer.py runs with your Python account.');
+F(end+1) = f('heron_checkpoint','Trained checkpoint','file','HERON','help','Use a compatible checkpoint (.pt) from a trusted source. Verify its SHA-256 against the publisher’s digest.');
 F(end+1) = f('heron_reference_list','Reference datalist','file','HERON','help','Preprocessed HERON JSON list with train records for the chosen reference.');
 F(end+1) = f('heron_site','Reference site ID','text','HERON','help','Exact site value in the reference datalist.');
 F(end+1) = f('heron_subject','Reference subject ID','text','HERON','help','Exact subject at the reference site. The same reference is used for all application scans.');

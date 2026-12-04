@@ -1693,7 +1693,7 @@
       "advanced": false,
       "widget": "text",
       "default": "",
-      "help": "Leave blank for scheme 1. For scheme 2, enter one IRes number per ICA component (at least three), in loading order.",
+      "help": "Leave blank for scheme 1. For scheme 2, enter one IRes per component in loading order (at least three). With 3–5 components the cutoff is the minimum, so all pass the IRes filter.",
       "choices": []
     },
     {
@@ -1713,7 +1713,7 @@
       "advanced": false,
       "widget": "folder",
       "default": "",
-      "help": "Select the author checkout containing Infer.py.",
+      "help": "Select a trusted checkout of the HERON Pretrained_weights release. Its Infer.py runs with your Python account.",
       "choices": []
     },
     {
@@ -1723,7 +1723,7 @@
       "advanced": false,
       "widget": "file",
       "default": "",
-      "help": "The compatible HERON decoder checkpoint (.pt) with both encoders.",
+      "help": "Use a compatible checkpoint (.pt) from a trusted source. Verify its SHA-256 against the publisher’s digest.",
       "choices": []
     },
     {

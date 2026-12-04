@@ -23,11 +23,17 @@ end
 files = {};
 collect(unit);
 collect(cfg);
-files = unique(files);
+% Pipelines can require content-based identity for specific inputs at any size.
+contentFiles = {};
+if isfield(unit,'content_files')
+    contentFiles = cellfun(@seecat.util.canonical_path,unit.content_files(:),'UniformOutput',false);
+end
+files = unique([files(:); contentFiles(:)])';
+byContent = ismember(files,contentFiles);
 stats = cell(numel(files), 1);
 for i = 1:numel(files)
     d = dir(files{i});
-    if d.bytes <= 64 * 2^20
+    if byContent(i) || d.bytes <= 64 * 2^20
         stats{i} = sprintf('%s|%s', files{i}, seecat.util.file_md5(files{i}));
     else
         stats{i} = sprintf('%s|%d|%.6f', files{i}, d.bytes, d.datenum);

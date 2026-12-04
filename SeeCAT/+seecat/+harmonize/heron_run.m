@@ -1,6 +1,15 @@
 function result = heron_run(u,cfg,log)
 stage = tempname(u.work_dir);
 mkdir(stage);
+try
+    result = runStage(u,cfg,log,stage);
+catch err
+    failure = MException('SeeCAT:harmonize','HERON failed. Diagnostic folder: %s\n%s',stage,err.message);
+    throwAsCaller(addCause(failure,err));
+end
+end
+
+function result = runStage(u,cfg,log,stage)
 job = struct('application',u.application,'reference',u.reference,'entry',u.entry, ...
     'checkpoint',u.checkpoint,'site',cfg.heron_site,'subject',cfg.heron_subject);
 jobFile = fullfile(stage,'job.json');

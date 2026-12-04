@@ -33,6 +33,8 @@ for folder = {'models','configs','dataloader'}
     u.code = [u.code, fullfile({code.folder},{code.name})]; %#ok<AGROW>
 end
 u.stacks = unique([stacks(u.application,'test'); stacks(u.reference,'train')]);
+% Inference must notice replacements even when a large input keeps its timestamp.
+u.content_files = [{u.application; u.reference; u.checkpoint}; u.stacks(:)];
 key = seecat.util.hash({u.application,u.reference,cfg.heron_site,cfg.heron_subject});
 u.id = ['harmonize' cfg.label '_' key(1:12)];
 
