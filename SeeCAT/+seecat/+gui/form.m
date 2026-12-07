@@ -99,7 +99,15 @@ total = pad(2) + pad(4) + sum(heights) + g.RowSpacing * (numel(heights) - 1);
 baseHeights = heights;
 mode = find(strcmp({F.path}, 'dered_mode'), 1);
 method = find(strcmp({F.path}, 'method'), 1);
-if ~isempty(mode)
+statDesign = find(strcmp({F.path},'design'),1);
+family = find(strcmp({F.path},'gamlss_family'),1);
+if ~isempty(family)
+    for idx = [statDesign family]
+        old = ctl{idx}.ValueChangedFcn;
+        ctl{idx}.ValueChangedFcn = @(s,e) both(old,@updateStatSections,s,e);
+    end
+    updateStatSections();
+elseif ~isempty(mode)
     for idx = [method mode]
         old = ctl{idx}.ValueChangedFcn;
         ctl{idx}.ValueChangedFcn = @(s,e) both(old, @updateSections, s, e);
@@ -146,6 +154,19 @@ H.grid = g;
         active(strcmp(secs,'HERON')) = strcmp(ctl{method}.Value,'heron');
         active(strcmp(secs,'ICA-DP2')) = strcmp(ctl{method}.Value,'ica_dp2');
         active(strcmp(secs,'Analyze')) = ~strcmp(ctl{method}.Value,'heron');
+        applySections(active);
+    end
+
+    function updateStatSections()
+        useGamlss = strcmp(ctl{statDesign}.Value,'gamlss');
+        active = true(size(secs));
+        active(ismember(secs,{'GLM settings','Inference'})) = ~useGamlss;
+        active(strcmp(secs,'GAMLSS')) = useGamlss;
+        active(strcmp(secs,'GAMLSS shape')) = useGamlss && strcmp(ctl{family}.Value,'sinh_arcsinh');
+        applySections(active);
+    end
+
+    function applySections(active)
         heights = baseHeights .* active;
         for cidx = 1:numel(cards)
             cards(cidx).Visible = active(cidx);
@@ -172,8 +193,21 @@ H.grid = g;
 
     function cfg = readBack(cfg)
         for k2 = 1:numel(F)
+            if ~isempty(family) && ~ismember(F(k2).section,visibleSections())
+                continue
+            end
             old = getPath(cfg, F(k2).path);
             cfg = setPath(cfg, F(k2).path, readControl(F(k2), ctl{k2}, old));
+        end
+        if ~isempty(family) && strcmp(cfg.design,'gamlss')
+            def = seecat.stat.defaults();
+            for key = {'factor','levels','regressors','covariates','image_covariates','design_tsv','contrasts','variance'}
+                cfg.(key{1}) = def.(key{1});
+            end
+            cfg.inference = {};
+            if strcmp(cfg.gamlss_family,'normal')
+                cfg.gamlss_nu = {}; cfg.gamlss_tau = {};
+            end
         end
     end
 
@@ -600,7 +634,7 @@ for k = fieldnames(v)'
     else
         have = arrayfun(@(f) ent(f, k{1}), F, 'UniformOutput', false);
     end
-    keep = keep & strcmp(have, v.(k{1}));
+    keep = keep & reshape(strcmp(have, v.(k{1})),size(F));
 end
 subs = unique(arrayfun(@(f) ent(f, 'sub'), F(keep), 'UniformOutput', false));
 c.count.Text = sprintf('%d map(s) of %d subject(s) match.', nnz(keep), numel(subs));

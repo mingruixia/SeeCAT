@@ -13,6 +13,17 @@ function [units, cfg] = plan(cfg)
 if isempty(cfg.name)
     error('SeeCAT:stat', 'Set "name" (letters and digits): the analysis folder group/<name>/.');
 end
+if strcmp(cfg.design,'gamlss')
+    if ~isempty(cfg.factor) || ~isempty(cfg.levels) || ~isempty(cfg.regressors) || ...
+            ~isempty(cfg.covariates) || ~isempty(cfg.image_covariates) || ~isempty(cfg.design_tsv) || ...
+            ~isempty(cfg.contrasts) || ~strcmp(cfg.variance,'auto')
+        error('SeeCAT:stat','For GAMLSS, specify predictors separately under location, scale and shape. Clear GLM design options.');
+    end
+    if ~isempty(cfg.inference) && ~isequal(cfg.inference,{'cluster_fwe'})
+        error('SeeCAT:stat','GAMLSS produces fit maps. Clear GLM inference options.');
+    end
+    cfg.inference = {};
+end
 within = any(strcmp(cfg.design, {'paired', 'anova1_rm'}));
 if strcmp(cfg.design, 'custom')
     [maps, dropped] = customMaps(cfg);
@@ -110,6 +121,9 @@ function [maps, dropped] = joinParticipants(maps, cfg, root)
 used = [{cfg.factor}, cfg.regressors(:)', cfg.covariates(:)'];
 if any(strcmp(cfg.design, {'paired', 'anova1_rm'}))
     used = setdiff(used, {cfg.factor});
+end
+if strcmp(cfg.design,'gamlss')
+    [~,used] = seecat.stat.gamlss_design(cfg);
 end
 used = used(~cellfun(@isempty, used));
 dropped = {};

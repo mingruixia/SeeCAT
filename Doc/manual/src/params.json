@@ -2002,7 +2002,7 @@
       "advanced": false,
       "widget": "choice",
       "default": "one_sample",
-      "help": "one_sample: is the mean map different from 0? (e.g. the PCC network of all subjects). Contrasts pos and neg.\ntwo_sample: do two groups differ? Factor = the participants column of the group; contrasts AgtB and BgtA.\npaired: two maps per subject (e.g. ses-1 and ses-2, before and after); Factor = the entity that differs (ses, desc, ...).\nanova1: three or more groups; F contrast of equal means.\nanova1_rm: three or more maps per subject (repeated measures); F contrast.\nregression: does the map vary with a score (age, symptoms)? Regressors = the columns; contrasts <name>pos and <name>neg.\ncustom: your own design matrix (Design TSV) and Contrasts.",
+      "help": "one_sample: is the mean map different from 0? (e.g. the PCC network of all subjects). Contrasts pos and neg.\ntwo_sample: do two groups differ? Factor = the participants column of the group; contrasts AgtB and BgtA.\npaired: two maps per subject (e.g. ses-1 and ses-2, before and after); Factor = the entity that differs (ses, desc, ...).\nanova1: three or more groups; F contrast of equal means.\nanova1_rm: three or more maps per subject (repeated measures); F contrast.\nregression: does the map vary with a score (age, symptoms)? Regressors = the columns; contrasts <name>pos and <name>neg.\ngamlss: fit distribution parameters for one map per participant.\ncustom: your own design matrix (Design TSV) and Contrasts.",
       "choices": [
         "one_sample",
         "two_sample",
@@ -2010,13 +2010,67 @@
         "anova1",
         "anova1_rm",
         "regression",
-        "custom"
+        "custom",
+        "gamlss"
       ]
+    },
+    {
+      "path": "gamlss_family",
+      "label": "Distribution",
+      "section": "GAMLSS",
+      "advanced": false,
+      "widget": "choice",
+      "default": "normal",
+      "help": "Normal fits location and scale. Sinh-arcsinh also fits skewness and tailweight.",
+      "choices": [
+        "normal",
+        "sinh_arcsinh"
+      ]
+    },
+    {
+      "path": "gamlss_mu",
+      "label": "Location",
+      "section": "GAMLSS",
+      "advanced": false,
+      "widget": "labels",
+      "default": "",
+      "help": "Comma-separated participant columns, e.g. spline(age), sex. A spline uses three natural cubic basis columns. Leave empty for an intercept.",
+      "choices": []
+    },
+    {
+      "path": "gamlss_sigma",
+      "label": "Log scale",
+      "section": "GAMLSS",
+      "advanced": false,
+      "widget": "labels",
+      "default": "",
+      "help": "Comma-separated participant columns, e.g. spline(age), sex. A spline uses three natural cubic basis columns. Leave empty for an intercept.",
+      "choices": []
+    },
+    {
+      "path": "gamlss_nu",
+      "label": "Skewness",
+      "section": "GAMLSS shape",
+      "advanced": false,
+      "widget": "labels",
+      "default": "",
+      "help": "Comma-separated participant columns, e.g. spline(age), sex. A spline uses three natural cubic basis columns. Leave empty for an intercept.",
+      "choices": []
+    },
+    {
+      "path": "gamlss_tau",
+      "label": "Log tailweight",
+      "section": "GAMLSS shape",
+      "advanced": false,
+      "widget": "labels",
+      "default": "",
+      "help": "Comma-separated participant columns, e.g. spline(age), sex. A spline uses three natural cubic basis columns. Leave empty for an intercept.",
+      "choices": []
     },
     {
       "path": "factor",
       "label": "Factor",
-      "section": "Model",
+      "section": "GLM settings",
       "advanced": false,
       "widget": "text",
       "default": "",
@@ -2026,7 +2080,7 @@
     {
       "path": "levels",
       "label": "Levels",
-      "section": "Model",
+      "section": "GLM settings",
       "advanced": false,
       "widget": "labels",
       "default": "",
@@ -2036,7 +2090,7 @@
     {
       "path": "regressors",
       "label": "Regressors",
-      "section": "Model",
+      "section": "GLM settings",
       "advanced": false,
       "widget": "labels",
       "default": "",
@@ -2046,7 +2100,7 @@
     {
       "path": "covariates",
       "label": "Covariates",
-      "section": "Model",
+      "section": "GLM settings",
       "advanced": false,
       "widget": "labels",
       "default": "",
@@ -2056,7 +2110,7 @@
     {
       "path": "design_tsv",
       "label": "Design TSV",
-      "section": "Model",
+      "section": "GLM settings",
       "advanced": true,
       "widget": "file",
       "default": "",
@@ -2066,7 +2120,7 @@
     {
       "path": "contrasts",
       "label": "Contrasts",
-      "section": "Model",
+      "section": "GLM settings",
       "advanced": true,
       "widget": "contrasts",
       "default": "",
@@ -2076,7 +2130,7 @@
     {
       "path": "variance",
       "label": "Variance",
-      "section": "Model",
+      "section": "GLM settings",
       "advanced": true,
       "widget": "choice",
       "default": "auto",
@@ -2090,7 +2144,7 @@
     {
       "path": "mask",
       "label": "Mask",
-      "section": "Inference",
+      "section": "Input",
       "advanced": false,
       "widget": "mask",
       "default": "gm",

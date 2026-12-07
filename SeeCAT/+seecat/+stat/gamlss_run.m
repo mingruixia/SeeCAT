@@ -1,0 +1,64 @@
+function result = gamlss_run(Y,maps,mask,hdr,unit,cfg,log)
+% Publish model coefficients and fit diagnostics on the original voxel grid.
+D = seecat.stat.gamlss_design(cfg,maps);
+log('Fitting %s GAMLSS to %d maps and %d voxels.',cfg.gamlss_family,height(maps),nnz(mask));
+[b,dev,status] = seecat.stat.gamlss_fit(Y,D);
+counts = [nnz(status==1),nnz(status==2),nnz(status==3)];
+if counts(1)==0
+    error('SeeCAT:stat','No successful GAMLSS fits (%d degenerate, %d unconverged). Check the maps, mask and model complexity.',counts(2),counts(3));
+end
+if ~isfolder(unit.work_dir), mkdir(unit.work_dir); end
+out = fullfile('group',cfg.name);
+pub = struct('output_dir',cfg.output_dir,'work_dir',unit.work_dir,'manifest',unit.manifest);
+tableOut = maps(:,{'path','sub'});
+info = struct('Family',cfg.gamlss_family,'Design','gamlss','Observations',height(maps), ...
+    'CandidateVoxels',nnz(mask),'Converged',counts(1),'Degenerate',counts(2),'Unconverged',counts(3), ...
+    'Dropped',{unit.dropped},'Software',['SeeCAT ' seecat.version()]);
+links = {'identity','log','identity','log'};
+devianceDescription = 'Minus twice the maximized log likelihood';
+aicDescription = 'AIC: deviance plus twice the number of coefficients';
+info.Estimation = 'Maximum likelihood';
+if strcmp(cfg.gamlss_family,'sinh_arcsinh')
+    info.Estimation = 'Penalized likelihood';
+    info.Penalty = ['Half the sample mean of squared link-predictor deviations from the ' ...
+        'constant-scale Gaussian fit, summed over location, log scale, skewness and log tailweight. ' ...
+        'Location is standardized by the voxel response SD (divisor n). ' ...
+        'The penalty is added to the total negative log likelihood.'];
+    devianceDescription = 'Minus twice the raw log likelihood at the penalized estimate';
+    aicDescription = 'Nominal score: raw deviance plus twice the coefficient count at a penalized estimate';
+end
+row = 0;
+for k = 1:numel(D)
+    param = D(k).parameter;
+    terms = D(k).names;
+    info.Parameters.(param) = struct('Predictors',{cfg.(['gamlss_' param])},'Terms',{terms},'Link',links{k});
+    for j = 1:numel(terms)
+        row = row+1;
+        col = sprintf('%s%02d',param,j);
+        tableOut.(col) = D(k).X(:,j);
+        put(b(row,:),['desc-' col '_stat-beta_statmap'],struct('Parameter',param, ...
+            'Link',links{k},'Term',terms{j},'DesignColumn',col,'Family',cfg.gamlss_family,'Estimation',info.Estimation),'float64');
+    end
+end
+put(dev,'desc-gamlss_stat-deviance_statmap',struct('Description',devianceDescription),'float64');
+put(dev+2*row,'desc-gamlss_stat-aic_statmap',struct('Description',aicDescription),'float64');
+put(status,'desc-gamlssFitStatus_dseg',struct('Description', ...
+    '0 outside mask, 1 converged, 2 constant or exact fit, 3 convergence or identifiability failure'),'uint8');
+tsv = fullfile(unit.work_dir,'design.tsv');
+seecat.io.write_tsv(tableOut,tsv);
+seecat.util.publish_output(tsv,fullfile(out,[cfg.name '_design.tsv']),[],pub);
+report = fullfile(unit.work_dir,'report.json');
+seecat.util.write_json(report,info);
+seecat.util.publish_output(report,fullfile(out,[cfg.name '_report.json']),[],pub);
+log('GAMLSS: %d converged, %d degenerate, %d unconverged.',counts(1),counts(2),counts(3));
+result = struct('n_maps',height(maps),'n_voxels',counts(1),'n_degenerate',counts(2),'n_unconverged',counts(3));
+
+    function put(values,stem,meta,dtype)
+        vol = zeros(size(mask),'like',values);
+        vol(mask) = values;
+        file = [cfg.name '_' stem];
+        local = fullfile(unit.work_dir,[file '.nii']);
+        seecat.io.write_nii(vol,hdr,local,'DataType',dtype);
+        seecat.util.publish_output(local,fullfile(out,[file '.nii.gz']),meta,pub);
+    end
+end

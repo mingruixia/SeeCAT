@@ -1,4 +1,9 @@
 {
+"stat.gamlss_family": {"label": "分布", "help": "正态分布拟合位置和尺度；sinh_arcsinh 另拟合偏度和尾部参数。"},
+"stat.gamlss_mu": {"label": "位置", "help": "填写参与者表的列名，逗号分隔。spline(age) 表示三自由度自然三次样条；留空表示仅截距。"},
+"stat.gamlss_sigma": {"label": "对数尺度", "help": "填写参与者表的列名，逗号分隔。spline(age) 表示三自由度自然三次样条；留空表示仅截距。"},
+"stat.gamlss_nu": {"label": "偏度", "help": "填写参与者表的列名，逗号分隔。spline(age) 表示三自由度自然三次样条；留空表示仅截距。"},
+"stat.gamlss_tau": {"label": "对数尾部参数", "help": "填写参与者表的列名，逗号分隔。spline(age) 表示三自由度自然三次样条；留空表示仅截距。"},
 "*.bids_dir": {"label": "BIDS 文件夹", "help": "原始 BIDS 数据集，如 D:/study/bids，内含 sub-<label>/anat/*_T1w.nii.gz、sub-<label>/func/*_bold.nii.gz 及其 JSON 说明文件（Import to BIDS 写出的就是这种结构）。\n\n未设置 Output folder 时，结果写到 <BIDS 文件夹>/derivatives/seecat。建议先用 Data check 查看各 run 的帧数、TR 和头动。"},
 "prep.dummy_scans": {"label": "去除前几帧", "help": "从每个 run 开头去掉的、信号尚未稳定的帧。\n\nauto（默认）：从数据中检测（开头若干帧中，全脑平均信号为离群值的帧）。扫描仪已经丢弃过的不会再算。\n一个数字，如 5：每个 run 都去掉这么多帧。"},
 "*.slice_timing.enable": {"label": "层间时间校正", "help": "校正同一帧内各层采集时间的差异（SPM slice timing）。默认开启；需要各层采集时间（sidecar 中的 SliceTiming，由 dcm2niix 写出）。不知道层采集时间时请关闭。"},
@@ -127,7 +132,7 @@
 "stat.input_dir": {"label": "Derivatives 文件夹", "help": "包含被试图的 SeeCAT derivatives 文件夹，如 D:/study/bids/derivatives/seecat（Seed FC 或 Degree 的输出）。\n\n设置后，下面的 Maps 下拉框会列出其中已有的值。"},
 "stat.maps": {"label": "被试图", "help": "参与分析的被试图，按文件名的各部分选择。每个被试必须恰好匹配一张图（配对设计为两张，每个水平一张）。\n\nMap（desc）：种子点或指标，如 PCC（种子点功能连接）或 degPosBinR0p2Sm6（度中心性）。\nStatistic（stat）：z（r 的 Fisher z 或 z 分数化的度；常用）或 raw。\nSuffix：SeeCAT 的图为 connectivity。\nSpace 和 Task：只有存在多个时才需要。\nOther：其他实体，key=value 形式，逗号分隔，如 ses=1, run=1。\n\n可以打开下拉列表从 derivatives 文件夹中已有的值中选，也可以直接输入。留空的字段匹配任何值。字段下方一行显示匹配到的图数。\n\n例：sub-01_task-rest_space-MNI152NLin2009cAsym_desc-PCC_stat-z_connectivity.nii.gz 由 Map PCC、Statistic z、Suffix connectivity 选中。"},
 "stat.participants": {"label": "participants.tsv", "help": "被试信息表（组别、年龄、性别等），含 participant_id 列（sub-01 ...）。留空：derivatives 来源的 BIDS 数据集中的 participants.tsv。\n\nFactor、Regressors 和 Covariates 填写的是它的列名。所用列中值为空或 n/a 的被试会被排除，并在日志中列出。"},
-"*.design": {"label": "设计", "help": "one_sample：平均图是否不为 0？（如所有被试的 PCC 网络）。对比为 pos 和 neg。\ntwo_sample：两组是否不同？Factor 填组别所在的 participants 列；对比为 AgtB 和 BgtA。\npaired：每个被试两张图（如 ses-1 和 ses-2，前后测）；Factor 填两者不同的实体（ses、desc 等）。\nanova1：三组及以上；各组均值相等的 F 对比。\nanova1_rm：每个被试三张及以上图（重复测量）；F 对比。\nregression：图是否随某个评分（年龄、症状）变化？Regressors 填相应列；对比为 <name>pos 和 <name>neg。\ncustom：自定义设计矩阵（Design TSV）和对比。"},
+"*.design": {"label": "设计", "help": "one_sample：平均图是否不为 0？（如所有被试的 PCC 网络）。对比为 pos 和 neg。\ntwo_sample：两组是否不同？Factor 填组别所在的 participants 列；对比为 AgtB 和 BgtA。\npaired：每个被试两张图（如 ses-1 和 ses-2，前后测）；Factor 填两者不同的实体（ses、desc 等）。\nanova1：三组及以上；各组均值相等的 F 对比。\nanova1_rm：每个被试三张及以上图（重复测量）；F 对比。\nregression：图是否随某个评分（年龄、症状）变化？Regressors 填相应列；对比为 <name>pos 和 <name>neg。\ngamlss：逐体素拟合位置、尺度及分布支持的形状参数。\ncustom：自定义设计矩阵（Design TSV）和对比。"},
 "*.factor": {"label": "因素", "help": "two_sample 和 anova1：participants.tsv 中存放组别的列，如 diagnosis。\npaired 和 anova1_rm：同一被试各图之间取值不同的文件名实体，如 ses（session）或 desc（两个种子点或指标）。\n其他设计不用。"},
 "*.levels": {"label": "水平", "help": "Factor 的各水平，按对比使用的顺序，逗号分隔，如 CONTROL, SCHZ：此时 AgtB 即 CONTROL > SCHZ。未列出的水平不参与分析，因此也可以从多组中挑出两组。留空：全部水平，按出现的顺序。"},
 "*.regressors": {"label": "回归变量", "help": "仅 regression：要检验的评分所在的 participants.tsv 列，逗号分隔，如 age 或 PANSS_total, MoCA。它们会去均值并放在同一个模型中，因此每个变量的检验都控制了其他变量。"},

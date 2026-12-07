@@ -14,6 +14,11 @@ cfg = catstruct(struct('pipeline', 'stat', 'name', '', 'input_dir', ''), cfg);
 cfg.maps = struct();               % entity selector of the per-subject maps (desc, stat, suffix, space, ...)
 cfg.participants = '';             % participants.tsv; default: found from input_dir
 cfg.design = 'one_sample';         % one_sample two_sample paired anova1 anova1_rm regression custom
+cfg.gamlss_family = 'normal';
+cfg.gamlss_mu = {};                % participant columns or spline(column)
+cfg.gamlss_sigma = {};
+cfg.gamlss_nu = {};
+cfg.gamlss_tau = {};
 cfg.factor = '';                   % between: participants column; within (paired, anova1_rm): an entity, e.g. 'ses' or 'desc'
 cfg.levels = {};                   % levels of factor, in order (empty: as found)
 cfg.regressors = {};               % regression: participants columns, one model (S8)
@@ -33,7 +38,7 @@ cfg.tfce.H = 2;                    % TFCE height exponent
 
 cfg.qc_exclusions = true;         % leave out runs excluded in reports/qc_exclusions.tsv
 v = seecat.util.validators;
-designs = {'one_sample', 'two_sample', 'paired', 'anova1', 'anova1_rm', 'regression', 'custom'};
+designs = {'one_sample', 'two_sample', 'paired', 'anova1', 'anova1_rm', 'regression', 'custom', 'gamlss'};
 spec = [
     {
     'pipeline',          @(x) isequal(x, 'stat'),                          '''stat'''
@@ -42,6 +47,11 @@ spec = [
     'maps',              @(x) isstruct(x) && isscalar(x),                   'a struct of entity selectors'
     'participants',      @(x) v.text(x) && (isempty(x) || exist(x, 'file') == 2), 'empty or a participants.tsv file'
     'design',            v.oneof(designs),                                  strjoin(designs, ', ')
+    'gamlss_family',     v.oneof({'normal','sinh_arcsinh'}),                'normal or sinh_arcsinh'
+    'gamlss_mu',         @iscellstr,                                        'location terms'
+    'gamlss_sigma',      @iscellstr,                                        'log-scale terms'
+    'gamlss_nu',         @iscellstr,                                        'skewness terms'
+    'gamlss_tau',        @iscellstr,                                        'log-tailweight terms'
     'factor',            v.text,                                            'a participants column or an entity'
     'levels',            @(x) iscellstr(x),                                 'a cell array of levels' %#ok<ISCLSTR>
     'regressors',        @(x) iscellstr(x),                                 'a cell array of participants columns' %#ok<ISCLSTR>

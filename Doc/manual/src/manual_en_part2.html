@@ -355,6 +355,15 @@ cfg.dered_training_dir = ''; cfg.input_dir = newApplicationRoot; seecat.run(cfg)
 <tr><td><code>custom</code></td><td>your own design matrix</td><td>Design TSV, Contrasts</td><td>–</td></tr>
 </table>
 <p>Covariates are mean-centred; text covariates become centred dummy columns. With <b>Variance</b> unequal (default for anova1_rm), non-sphericity is estimated with ReML as in SPM.</p>
+<h4>Fit a voxelwise GAMLSS</h4>
+<p>Choose one registered 3-D map per independent participant, a mask and an analysis name. Under <b>Design</b> select <b>gamlss</b>. Choose <code>normal</code> to model the conditional mean and standard deviation, or <code>sinh_arcsinh</code> to fit location, scale, skewness and tailweight. The normal model uses maximum likelihood. The four-parameter model uses a quadratic penalty that favours the location and scale of a constant-scale Gaussian fit, with skewness 0 and tailweight 1 as the reference. For large images, start with a region of interest to assess fit quality and runtime.</p>
+<p>Enter participant-table columns separately for each parameter. For example, enter <code>spline(age), sex</code> under Location and <code>age</code> under Log scale. Blank fields fit an intercept. A numeric term is standardized by its sample SD after centering. A text factor uses the first sorted level as reference. A spline uses a fixed three-df natural cubic basis with knots at the predictor range and its two tertiles. Selectors, QC exclusions and the common finite, nonzero voxel mask follow the Statistics input rules. Use separate analyses for different cohorts or distributions.</p>
+<pre>cfg = seecat.config('stat'); cfg.name = 'AgeDistribution';
+cfg.input_dir = derivatives; cfg.maps = struct('desc','PCC','stat','z');
+cfg.design = 'gamlss'; cfg.gamlss_family = 'normal';
+cfg.gamlss_mu = {'spline(age)','sex'}; cfg.gamlss_sigma = {'age'};
+seecat.run(cfg);</pre>
+<p>Under <code>group/&lt;name&gt;/</code>, the design TSV gives the exact matrix and row order. Each beta image corresponds to one numbered column (e.g. <code>sigma02</code>). Multiply the parameter’s design row by its beta vector, then exponentiate for scale and tailweight. For the four-parameter family, <code>sinh(tau × asinh((y − mu)/sigma) − nu)</code> follows a standard normal distribution. Thus mu is a location parameter and sigma a scale parameter; their meanings depend on shape. The fit-status image codes outside-mask voxels as 0, converged fits as 1, degenerate fits as 2 and unsuccessful optimization as 3. Failed fits have NaN coefficients. Compare raw deviance on identical observations and successful voxels. For the four-parameter fit the AIC file contains a nominal score (raw deviance plus twice the coefficient count); it does not account for the shrinkage from the penalty. Coefficients and fit criteria are descriptive model outputs. GLM contrast tests and correction controls apply to the GLM designs. <a href="https://academic.oup.com/biomet/article-abstract/96/4/761/220523">Sinh–arcsinh distribution</a>.</p>
 <h4>Corrections</h4>
 <ul>
 <li><b>cluster_fwe</b> (default): clusters of voxels above the cluster-forming p (0.001), kept when their extent has a family-wise error p &lt; alpha by random field theory.</li>
@@ -363,7 +372,7 @@ cfg.dered_training_dir = ''; cfg.input_dir = newApplicationRoot; seecat.run(cfg)
 <li><b>tfce_fwe</b>: threshold-free cluster enhancement (Smith &amp; Nichols 2009; E = 0.5, H = 2, 26-connectivity) with voxel FWE p from permutations (Freedman–Lane: sign flips for one-sample, swaps within subjects for paired designs, row permutations otherwise), as FSL randomise. Parallel workers share the permutations.</li>
 </ul>
 <p>With <b>Two-tailed</b> (default), each T contrast of a pair is tested at alpha/2. Maps excluded by QC are left out, and every map that is dropped (no participants.tsv row, a missing value) is listed in the log.</p>
-{{PARAMS stat Input|Model|Inference}}
+{{PARAMS stat Input|Model|GLM settings|GAMLSS|GAMLSS shape|Inference}}
 <h4>Outputs</h4>
 <pre><code>group/&lt;name&gt;/
   &lt;name&gt;_design.tsv                                    maps and design columns

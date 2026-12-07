@@ -212,6 +212,15 @@ cfg.dered_training_dir = ''; cfg.input_dir = newApplicationRoot; seecat.run(cfg)
 <tr><td><code>custom</code></td><td>自定义设计矩阵</td><td>Design TSV、Contrasts</td><td>–</td></tr>
 </table>
 <p>协变量会去均值；文本协变量转为去均值的哑变量列。<b>Variance</b> 为 unequal（anova1_rm 的默认）时，与 SPM 一样用 ReML 估计非球形性。</p>
+<h4>逐体素拟合 GAMLSS</h4>
+<p>每位独立被试选择一张已配准的三维图，设置掩膜和分析名称，然后在 <b>Design</b> 选择 <b>gamlss</b>。选 <code>normal</code> 可拟合条件均值与标准差；选 <code>sinh_arcsinh</code> 可同时拟合位置、尺度、偏度和尾部参数。正态模型采用最大似然法。四参数模型使用二次惩罚，以等尺度正态拟合的位置和尺度为参照，同时将偏度向 0、尾部参数向 1 收缩。全脑分析前可先在感兴趣区检查拟合情况和耗时。</p>
+<p>分别为每个参数填写参与者表中的列名。例如，在 Location 填 <code>spline(age), sex</code>，在 Log scale 填 <code>age</code>，即可用非线性年龄效应和性别解释位置，同时允许尺度随年龄变化。留空表示仅拟合截距。数值列按样本均值和标准差标准化；文本分类变量以排序后的第一类为参照。自然三次样条固定为三个自由度，以自变量的范围和两个三分位点作为结点。图像筛选、QC 剔除和所有被试共同有效且非零的体素掩膜沿用 Statistics 的规则。不同队列或分布请分别命名运行。</p>
+<pre>cfg = seecat.config('stat'); cfg.name = 'AgeDistribution';
+cfg.input_dir = derivatives; cfg.maps = struct('desc','PCC','stat','z');
+cfg.design = 'gamlss'; cfg.gamlss_family = 'normal';
+cfg.gamlss_mu = {'spline(age)','sex'}; cfg.gamlss_sigma = {'age'};
+seecat.run(cfg);</pre>
+<p><code>group/&lt;分析名称&gt;/</code> 中的设计 TSV 给出实际矩阵及行序。每张系数图对应一个带编号的设计列，例如 <code>sigma02</code>。将某个参数的设计行与系数向量相乘，可得线性预测值；尺度和尾部参数还需取指数。四参数分布中，<code>sinh(tau × asinh((y − mu)/sigma) − nu)</code> 服从标准正态分布，因此位置 mu、尺度 sigma 的解释随形状而变。状态图中，0 为掩膜外，1 为收敛，2 为常量或精确拟合导致的退化，3 为优化或可识别性检查未通过。失败体素的系数为 NaN。仅在被试相同且均成功拟合的体素内比较原始偏差。四参数模型的 AIC 文件保存原始偏差加两倍系数数目的名义分数，未计入惩罚造成的收缩。系数和拟合指标用于描述模型；GLM 对比和多重比较校正适用于其他 GLM 设计。<a href="https://academic.oup.com/biomet/article-abstract/96/4/761/220523">Sinh–arcsinh 分布原文</a>。</p>
 <h4>多重比较校正</h4>
 <ul>
 <li><b>cluster_fwe</b>（默认）：超过团块形成阈值 p（0.001）的体素组成团块，按随机场理论，团块大小的 FWE p &lt; alpha 时保留。</li>
@@ -220,7 +229,7 @@ cfg.dered_training_dir = ''; cfg.input_dir = newApplicationRoot; seecat.run(cfg)
 <li><b>tfce_fwe</b>：无阈值团块增强（Smith &amp; Nichols 2009；E = 0.5，H = 2，26 邻接），体素 FWE p 由置换检验得到（Freedman–Lane：单样本为符号翻转，配对设计为被试内交换，其他为行置换），与 FSL randomise 相同。并行 worker 分担置换计算。</li>
 </ul>
 <p>勾选 <b>Two-tailed</b>（默认）时，每对 t 对比中的每一个以 alpha/2 检验。被 QC 剔除的图不参与分析；因缺少 participants.tsv 行或缺失值而去掉的图都会在日志中列出。</p>
-{{PARAMS stat Input|Model|Inference}}
+{{PARAMS stat Input|Model|GLM settings|GAMLSS|GAMLSS shape|Inference}}
 <h4>输出文件</h4>
 <pre><code>group/&lt;name&gt;/
   &lt;name&gt;_design.tsv                                    被试图和设计列

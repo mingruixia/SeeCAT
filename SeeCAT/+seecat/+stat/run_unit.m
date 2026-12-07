@@ -16,6 +16,9 @@ end
 hdr = V(1);
 hdr.n = [1 1];
 n = height(maps);
+if numel(V) ~= n
+    error('SeeCAT:stat','Statistics requires one 3-D map per selected observation.');
+end
 mask = analysisMask(cfg.mask, hdr);
 nMask = nnz(mask);
 mask = mask & all(Y ~= 0 & isfinite(Y), 4);
@@ -46,6 +49,10 @@ if ~any(mask(:))
         'and the maps.'], maskName(cfg.mask), nMask, mat2str(hdr.dim(1:3)), nData, imgNote);
 end
 
+if strcmp(cfg.design,'gamlss')
+    result = seecat.stat.gamlss_run(Y,maps,mask,hdr,unit,cfg,log);
+    return
+end
 if strcmp(cfg.design, 'custom')
     num = varfun(@isnumeric, maps, 'OutputFormat', 'uniform');
     cfg.design_columns = setdiff(maps.Properties.VariableNames(num), {'path', 'sub', 'level'}, 'stable');
