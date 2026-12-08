@@ -2,7 +2,16 @@ function result = gamlss_run(Y,maps,mask,hdr,unit,cfg,log)
 % Publish model coefficients and fit diagnostics on the original voxel grid.
 D = seecat.stat.gamlss_design(cfg,maps);
 log('Fitting %s GAMLSS to %d maps and %d voxels.',cfg.gamlss_family,height(maps),nnz(mask));
-[b,dev,status] = seecat.stat.gamlss_fit(Y,D);
+workers = 0;
+if (numel(D)==4 || size(D(2).X,2)>1) && ~isequal(cfg.n_workers,0) && license('test','Distrib_Computing_Toolbox') && exist('gcp','file')
+    pool = gcp('nocreate');
+    if ~isempty(pool)
+        workers = pool.NumWorkers;
+        if isnumeric(cfg.n_workers), workers = min(workers,cfg.n_workers); end
+    end
+end
+if workers>0, log('GAMLSS voxel fits use up to %d parallel workers.',workers); end
+[b,dev,status] = seecat.stat.gamlss_fit(Y,D,workers);
 counts = [nnz(status==1),nnz(status==2),nnz(status==3)];
 if counts(1)==0
     error('SeeCAT:stat','No successful GAMLSS fits (%d degenerate, %d unconverged). Check the maps, mask and model complexity.',counts(2),counts(3));
@@ -14,6 +23,7 @@ tableOut = maps(:,{'path','sub'});
 info = struct('Family',cfg.gamlss_family,'Design','gamlss','Observations',height(maps), ...
     'CandidateVoxels',nnz(mask),'Converged',counts(1),'Degenerate',counts(2),'Unconverged',counts(3), ...
     'Dropped',{unit.dropped},'Software',['SeeCAT ' seecat.version()]);
+info.Sources = strrep(maps.path,'\','/');
 links = {'identity','log','identity','log'};
 devianceDescription = 'Minus twice the maximized log likelihood';
 aicDescription = 'AIC: deviance plus twice the number of coefficients';
@@ -42,8 +52,13 @@ for k = 1:numel(D)
 end
 put(dev,'desc-gamlss_stat-deviance_statmap',struct('Description',devianceDescription),'float64');
 put(dev+2*row,'desc-gamlss_stat-aic_statmap',struct('Description',aicDescription),'float64');
+put(ones(1,nnz(mask),'uint8'),'desc-mask_mask',struct('Description','GAMLSS analysis mask'),'uint8');
 put(status,'desc-gamlssFitStatus_dseg',struct('Description', ...
     '0 outside mask, 1 converged, 2 constant or exact fit, 3 convergence or identifiability failure'),'uint8');
+labels = table((1:3)',{'converged';'degenerate';'unconverged'},'VariableNames',{'index','name'});
+tsv = fullfile(unit.work_dir,'fit_status.tsv');
+seecat.io.write_tsv(labels,tsv);
+seecat.util.publish_output(tsv,fullfile(out,[cfg.name '_desc-gamlssFitStatus_dseg.tsv']),[],pub);
 tsv = fullfile(unit.work_dir,'design.tsv');
 seecat.io.write_tsv(tableOut,tsv);
 seecat.util.publish_output(tsv,fullfile(out,[cfg.name '_design.tsv']),[],pub);
@@ -59,6 +74,7 @@ result = struct('n_maps',height(maps),'n_voxels',counts(1),'n_degenerate',counts
         file = [cfg.name '_' stem];
         local = fullfile(unit.work_dir,[file '.nii']);
         seecat.io.write_nii(vol,hdr,local,'DataType',dtype);
+        meta.Sources = info.Sources;
         seecat.util.publish_output(local,fullfile(out,[file '.nii.gz']),meta,pub);
     end
 end

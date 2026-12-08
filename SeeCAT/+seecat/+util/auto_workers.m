@@ -104,8 +104,16 @@ switch cfg.pipeline
         perTask = 0.3 + 4 * 8 * height(u.maps) * prod(h.dim(1:3)) / GB;
         client = 0.5 + 3 * 8 * height(u.maps) * prod(h.dim(1:3)) / GB;
         tasks = Inf;
-        if ~ismember('tfce_fwe', cfg.inference)
-            tasks = 1;                            % nothing runs in parallel
+        if strcmp(cfg.design,'gamlss')
+            % In iterative fits parfor slices Y by voxel. Use the full grid as
+            % an upper bound and avoid oversubscribing small images.
+            tasks = 1;
+            if ~strcmp(cfg.gamlss_family,'normal') || ~isempty(cfg.gamlss_sigma)
+                tasks = ceil(prod(h.dim(1:3))/2048);
+                perTask = 0.3;
+            end
+        elseif ~ismember('tfce_fwe', cfg.inference)
+            tasks = 1;
         end
     otherwise
         tasks = 1;

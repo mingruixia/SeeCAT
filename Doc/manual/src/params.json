@@ -2253,7 +2253,7 @@
       "advanced": false,
       "widget": "number",
       "default": "auto",
-      "help": "Used only by tfce_fwe: the permutations are shared among this many workers of a parallel pool (Parallel Computing Toolbox). The other corrections run in seconds and ignore it.\n\nauto (default): as many workers as fit in memory (each holds the maps of all subjects, plus about 1 GB), at most one per core; the log shows the estimate. Without tfce_fwe no pool is started.\n0: no pool.\nA number, e.g. 8: at most that many.",
+      "help": "Parallel workers share TFCE permutations or iterative GAMLSS voxel fits (requires Parallel Computing Toolbox). A constant-scale normal GAMLSS uses a closed-form fit.\n\nauto (default): SeeCAT estimates how many workers fit in memory and caps the count by cores and tasks. The log shows the estimate.\n0: no pool.\nA number, e.g. 8: at most that many.",
       "choices": []
     },
     {

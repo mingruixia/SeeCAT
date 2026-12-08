@@ -133,7 +133,8 @@ parent.AutoResizeChildren = 'off';               % otherwise SizeChangedFcn neve
 parent.SizeChangedFcn = @(~, ~) fit();
 drawnow;                                          % the panel gets its size from the layout
 fit();
-H.get = @readBack;
+H.get = @(cfg) readBack(cfg,false);
+H.draft = @(cfg) readBack(cfg,true);
 H.fields = F;
 H.sections = secs(heights > 0);
 H.visibleSections = @visibleSections;
@@ -179,7 +180,7 @@ H.grid = g;
 
     function snapshot = readPreview(compare)
         if compare
-            snapshot = readBack(cfg);
+            snapshot = readBack(cfg,false);
             return
         end
         snapshot = cfg;
@@ -191,22 +192,32 @@ H.grid = g;
         end
     end
 
-    function cfg = readBack(cfg)
+    function cfg = readBack(cfg,draft)
+        sections = visibleSections();
         for k2 = 1:numel(F)
-            if ~isempty(family) && ~ismember(F(k2).section,visibleSections())
-                continue
+            hidden = ~isempty(family) && ~ismember(F(k2).section,sections);
+            if hidden && ~draft, continue, end
+            old = getPath(cfg,F(k2).path);
+            try
+                cfg = setPath(cfg,F(k2).path,readControl(F(k2),ctl{k2},old));
+            catch err
+                if ~hidden, rethrow(err), end  % keep the last valid value in the hidden draft
             end
-            old = getPath(cfg, F(k2).path);
-            cfg = setPath(cfg, F(k2).path, readControl(F(k2), ctl{k2}, old));
         end
-        if ~isempty(family) && strcmp(cfg.design,'gamlss')
-            def = seecat.stat.defaults();
-            for key = {'factor','levels','regressors','covariates','image_covariates','design_tsv','contrasts','variance'}
+        if isempty(family) || draft, return, end
+        def = seecat.stat.defaults();
+        if strcmp(cfg.design,'gamlss')
+            for key = {'factor','levels','regressors','covariates','image_covariates','design_tsv', ...
+                    'contrasts','variance','cdt_p','alpha','two_tailed','tfce'}
                 cfg.(key{1}) = def.(key{1});
             end
             cfg.inference = {};
             if strcmp(cfg.gamlss_family,'normal')
                 cfg.gamlss_nu = {}; cfg.gamlss_tau = {};
+            end
+        else
+            for key = {'gamlss_family','gamlss_mu','gamlss_sigma','gamlss_nu','gamlss_tau'}
+                cfg.(key{1}) = def.(key{1});
             end
         end
     end

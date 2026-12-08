@@ -2,12 +2,18 @@
 
 ## Unreleased: 2.1 development
 
+### Fixed
+- The Statistics map selector handles Suffix filters across multiple images. The Statistics form retains GLM correction settings when switching models.
+- Statistics and Harmonize find the source participants table when local BIDS derivatives live outside the input dataset.
+
 ### Performance
+- GAMLSS uses parallel workers for iterative voxel fits when a pool is available.
 - NIfTI reads onto a reference grid reuse the selected frame headers. Compressed inputs are also cleaned up if a later input fails to open.
 - Statistics reuses shared covariance calculations in voxelwise models with image covariates and computes F contrasts in their tested subspace.
 - Degree computes each off-diagonal correlation block once and accumulates both endpoints. When all three signs are requested, it reuses the positive and negative maps for absolute degree and strength. Distance intervals are evaluated once per block and shared across output maps. Public-data subset timings and numerical comparisons are in [the performance notes](Doc/design/performance.md).
 
 ### Added
+- Statistics supports voxelwise GAMLSS with normal and penalized sinh–arcsinh distributions, separate predictors for each distribution parameter, and fit-status maps.
 - Harmonize supports both ICA-DP2 schemes and HERON inference with a pretrained checkpoint and a selected reference subject. The English and Chinese HTML manuals describe input preparation and the GUI workflow.
 - Export a shareable DeRed model with `strip_training_ids.py original-model.zip model-for-sharing.zip` from the script directory.
 - New DeRed models omit training participant ID hashes by default. Opt in for overlap checks on model reuse. Salted hashes in a shared model can identify predictable IDs. Paired validation now reports saved foreground pixel changes and unchanged participant counts.

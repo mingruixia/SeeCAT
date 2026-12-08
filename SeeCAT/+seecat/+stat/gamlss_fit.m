@@ -1,8 +1,9 @@
-function [beta,deviance,status] = gamlss_fit(Y,D)
+function [beta,deviance,status] = gamlss_fit(Y,D,workers)
 % Joint likelihood for independent normal or sinh-arcsinh responses.
 % The four-parameter fit adds a unit quadratic penalty on each predictor's
 % mean squared distance from the constant-scale Gaussian starting model.
 % Status 1 = converged, 2 = no residual variation, 3 = optimization failed.
+if nargin < 3, workers = 0; end
 X = {D.X};
 n = size(Y,1);
 widths = cellfun(@(A) size(A,2),X);
@@ -27,6 +28,8 @@ if numel(X)==2 && widths(2)==1
     return
 end
 shape = numel(X)==4;
+constant = [];
+toOriginal = {};
 if shape
     % Work in a basis of unit RMS and uncorrelated columns. Distances in
     % these coordinates equal RMS link-predictor distances on the sample.
@@ -39,68 +42,71 @@ if shape
     end
     constant = mean(X{2},1)';
 end
-for j = 1:size(Y,2)
-    y = Y(:,j);
-    center = mean(y);
-    scale = std(y,1);
-    if scale==0
-        status(j)=2;
-        continue
-    end
-    y = (y-center)/scale;
-    start = zeros(p,1);
-    if shape
-        start(blocks{1}) = X{1}'*y/n;
-    else
-        start(blocks{1}) = X{1}\y;
-    end
-    rms = sqrt(mean((y-X{1}*start(blocks{1})).^2));
-    if rms <= sqrt(eps)
-        status(j)=2;
-        continue
-    end
-    if shape
-        start(blocks{2}) = constant*log(rms);
-        fun = @(b) penalizedObjective(b,y,X,blocks,start);
-    else
-        start(blocks{2}(1)) = log(rms);
-        fun = @(b) objective(b,y,X,blocks);
-    end
-    [b,loss,ok] = minimize(fun,start,shape);
-    if ok && shape
-        % A flat likelihood ridge (e.g. extreme shape) can have a small score.
-        % Require a locally identifiable minimum before publishing coefficients.
-        J = zeros(p);
-        for c = 1:p
-            h = eps^(1/3)*max(1,abs(b(c)));
-            bump = zeros(p,1); bump(c) = h;
-            [~,plus] = fun(b+bump); [~,minus] = fun(b-bump);
-            J(:,c) = (plus-minus)/(2*h);
-        end
-        J = (J+J')/2;
-        ok = all(isfinite(J),'all');
-        if ok
-            [~,flag] = chol(J);
-            ok = flag==0 && rcond(J)>1e-10;
-        end
-    end
-    if ok
-        if shape
-            % Report the raw likelihood and the coefficients in input coding.
-            loss = loss - sum((b-start).^2)/(2*n);
-            for k = 1:numel(X)
-                idx = blocks{k};
-                b(idx) = toOriginal{k} \ (sqrt(n)*b(idx));
-            end
-        end
-        b(blocks{1}) = scale*b(blocks{1});
-        b(1) = center+b(1);
-        b(blocks{2}(1)) = log(scale)+b(blocks{2}(1));
-        beta(:,j) = b;
-        deviance(j) = 2*n*(loss+log(scale));
-        status(j) = 1;
+parfor (j = 1:size(Y,2), workers)
+    [beta(:,j),deviance(j),status(j)] = fitVoxel(Y(:,j),X,blocks,p,shape,constant,toOriginal);
+end
+end
+
+function [beta,deviance,status] = fitVoxel(y,X,blocks,p,shape,constant,toOriginal)
+beta = nan(p,1);
+deviance = NaN;
+status = uint8(3);
+n = numel(y);
+center = mean(y);
+scale = std(y,1);
+if scale==0
+    status = uint8(2);
+    return
+end
+y = (y-center)/scale;
+start = zeros(p,1);
+if shape
+    start(blocks{1}) = X{1}'*y/n;
+else
+    start(blocks{1}) = X{1}\y;
+end
+rms = sqrt(mean((y-X{1}*start(blocks{1})).^2));
+if rms <= sqrt(eps)
+    status = uint8(2);
+    return
+end
+if shape
+    start(blocks{2}) = constant*log(rms);
+    fun = @(b) penalizedObjective(b,y,X,blocks,start);
+else
+    start(blocks{2}(1)) = log(rms);
+    fun = @(b) objective(b,y,X,blocks);
+end
+[b,loss,ok] = minimize(fun,start,shape);
+if ~ok, return, end
+% A flat likelihood ridge can have a small score, for either family.
+J = zeros(p);
+for c = 1:p
+    h = eps^(1/3)*max(1,abs(b(c)));
+    bump = zeros(p,1);
+    bump(c) = h;
+    [~,plus] = fun(b+bump);
+    [~,minus] = fun(b-bump);
+    J(:,c) = (plus-minus)/(2*h);
+end
+J = (J+J')/2;
+if any(~isfinite(J),'all'), return, end
+[~,flag] = chol(J);
+if flag~=0 || rcond(J)<=1e-10, return, end
+if shape
+    % Report the raw likelihood and the coefficients in input coding.
+    loss = loss - sum((b-start).^2)/(2*n);
+    for k = 1:numel(X)
+        idx = blocks{k};
+        b(idx) = toOriginal{k} \ (sqrt(n)*b(idx));
     end
 end
+b(blocks{1}) = scale*b(blocks{1});
+b(1) = center+b(1);
+b(blocks{2}(1)) = log(scale)+b(blocks{2}(1));
+beta = b;
+deviance = 2*n*(loss+log(scale));
+status = uint8(1);
 end
 
 function [loss,g] = objective(b,y,X,blocks)

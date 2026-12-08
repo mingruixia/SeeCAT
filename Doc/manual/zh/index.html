@@ -748,7 +748,7 @@ cfg.input_dir = derivatives; cfg.maps = struct('desc','PCC','stat','z');
 cfg.design = 'gamlss'; cfg.gamlss_family = 'normal';
 cfg.gamlss_mu = {'spline(age)','sex'}; cfg.gamlss_sigma = {'age'};
 seecat.run(cfg);</pre>
-<p><code>group/&lt;分析名称&gt;/</code> 中的设计 TSV 给出实际矩阵及行序。每张系数图对应一个带编号的设计列，例如 <code>sigma02</code>。将某个参数的设计行与系数向量相乘，可得线性预测值；尺度和尾部参数还需取指数。四参数分布中，<code>sinh(tau × asinh((y − mu)/sigma) − nu)</code> 服从标准正态分布，因此位置 mu、尺度 sigma 的解释随形状而变。状态图中，0 为掩膜外，1 为收敛，2 为常量或精确拟合导致的退化，3 为优化或可识别性检查未通过。失败体素的系数为 NaN。仅在被试相同且均成功拟合的体素内比较原始偏差。四参数模型的 AIC 文件保存原始偏差加两倍系数数目的名义分数，未计入惩罚造成的收缩。系数和拟合指标用于描述模型；GLM 对比和多重比较校正适用于其他 GLM 设计。<a href="https://academic.oup.com/biomet/article-abstract/96/4/761/220523">Sinh–arcsinh 分布原文</a>。</p>
+<p><code>group/&lt;分析名称&gt;/</code> 中的设计 TSV 给出实际矩阵及行序。每张系数图对应一个带编号的设计列，例如 <code>sigma02</code>。将某个参数的设计行与系数向量相乘，可得线性预测值；尺度和尾部参数还需取指数。四参数分布中，<code>sinh(tau × asinh((y − mu)/sigma) − nu)</code> 服从标准正态分布，因此位置 mu、尺度 sigma 的解释随形状而变。状态图中，0 为掩膜外，1 为收敛，2 为常量或精确拟合导致的退化，3 为优化或可识别性检查未通过。同时输出分析掩膜和拟合状态标签 TSV。报告与 NIfTI 元数据均列出输入影像。失败体素的系数为 NaN。安装 Parallel Computing Toolbox 时，可用并行 worker 分担需迭代的体素拟合。仅在被试相同且均成功拟合的体素内比较原始偏差。四参数模型的 AIC 文件保存原始偏差加两倍系数数目的名义分数，未计入惩罚造成的收缩。系数和拟合指标用于描述模型；GLM 对比和多重比较校正适用于其他 GLM 设计。<a href="https://academic.oup.com/biomet/article-abstract/96/4/761/220523">Sinh–arcsinh 分布原文</a>。</p>
 <h4>多重比较校正</h4>
 <ul>
 <li><b>cluster_fwe</b>（默认）：超过团块形成阈值 p（0.001）的体素组成团块，按随机场理论，团块大小的 FWE p &lt; alpha 时保留。</li>

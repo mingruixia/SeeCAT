@@ -148,7 +148,7 @@
 "*.tfce.n_perm": {"label": "TFCE 置换次数", "help": "仅 tfce_fwe：用多少次置换（单样本为符号翻转，配对设计为被试内交换）构建零分布。默认 5000，与 FSL randomise 相同；最小可能的 p 为 1/置换次数。可能的不同置换少于该数时（如 n 张图共 2^n 种符号翻转），全部使用。\n\n时间随置换次数、对比数和 mask 大小增长：几分钟到一小时。并行 worker（Run 区）分担置换计算。随机种子固定，结果可完全重复。"},
 "*.tfce.E": {"label": "TFCE 范围指数 E", "help": "TFCE 中团块范围的权重，默认 0.5（Smith & Nichols 2009；FSL 对三维数据的设置）。"},
 "*.tfce.H": {"label": "TFCE 高度指数 H", "help": "TFCE 中高度的权重，默认 2（Smith & Nichols 2009；与 FSL 相同）。"},
-"stat.n_workers": {"label": "并行 worker 数", "help": "只用于 tfce_fwe：置换计算由这么多个并行 worker 分担（需要 Parallel Computing Toolbox）。其他校正几秒内完成，不使用它。\n\nauto（默认）：在内存允许的范围内尽量多开（每个 worker 保存所有被试的图，再加约 1 GB），不超过核数；日志会写明估算结果。不选 tfce_fwe 时不开并行池。\n0：不开并行池。\n一个数字，如 8：最多开这么多个。"},
+"stat.n_workers": {"label": "并行 worker 数", "help": "并行分担 TFCE 置换计算或 GAMLSS 逐体素迭代拟合，需要 Parallel Computing Toolbox。等尺度正态 GAMLSS 采用闭式拟合。\n\nauto（默认）：根据内存、核数和任务数估算 worker 数，并在日志中记录。\n0：不开并行池。\n一个数字，如 8：最多开这么多个。"},
 "stat.subjects": {"label": "被试", "help": "只用这些被试：不带 \"sub-\" 的编号，逗号分隔。留空：所有有匹配图的被试。"},
 "fc.mask": {"label": "Mask", "help": "结果图覆盖的体素。\n\n全脑（brain，默认）：被试脑 mask 内的全部体素。\n灰质（gm）：SeeCAT 的灰质 mask（SPM TPM 灰质概率 > 0.2），重采样到数据网格。\nMask 文件：你自己的 NIfTI 图像（与数据同空间，MNI），大于 0 的体素保留，如所有被试共用的 mask。\n\nmask 会限制在被试脑 mask 之内，除非掩膜方式选为“按原样使用”。种子点不受它限制（见掩膜方式）。"},
 "degree.min_frames": {"label": "最少帧数", "help": "剔除高头动帧后，一个 run 至少要保留的帧数。帧数更少的 run 运行失败，不写出图（日志和汇总表给出原因）。\n\n50（默认）：帧数更少时相关系数噪声太大，无法使用；50 帧时 r 的标准误约为 0.15。最低可设为 2。\n\n这是硬性下限。科学上的纳入标准是 QC 规则：剔除后有效数据不足 censor.min_minutes（默认 5 分钟）的 run，会在 QC 报告页被建议排除。"},

@@ -127,7 +127,10 @@ if strcmp(cfg.design,'gamlss')
 end
 used = used(~cellfun(@isempty, used));
 dropped = {};
-f = participantsFile(cfg, root);
+f = cfg.participants;
+if isempty(f)
+    f = seecat.bids.participants_file(root);
+end
 if isempty(f)
     if ~isempty(used)
         error('SeeCAT:stat', 'participants.tsv not found; set "participants".');
@@ -166,33 +169,6 @@ if any(strcmp(cfg.design, {'two_sample', 'anova1'})) && ~isempty(cfg.levels)
     ok = ok & inLevels;
 end
 maps = maps(ok, :);
-end
-
-function f = participantsFile(cfg, root)
-f = cfg.participants;
-if ~isempty(f)
-    return
-end
-cand = {fullfile(root, 'participants.tsv'), fullfile(fileparts(fileparts(root)), 'participants.tsv')};
-d = fullfile(root, 'dataset_description.json');
-if exist(d, 'file')
-    j = jsondecode(fileread(d));
-    if isfield(j, 'SourceDatasets')
-        s = j.SourceDatasets;
-        if iscell(s), s = s{1}; end
-        if isfield(s, 'URL') && startsWith(s.URL, 'file://')
-            src = s.URL(8:end);
-            cand = [cand, {fullfile(src, 'participants.tsv'), fullfile(fileparts(fileparts(src)), 'participants.tsv')}];
-        end
-    end
-end
-f = '';
-for c = cand
-    if exist(c{1}, 'file')
-        f = c{1};
-        return
-    end
-end
 end
 
 function [maps, dropped] = customMaps(cfg)

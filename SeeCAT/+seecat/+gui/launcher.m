@@ -227,7 +227,7 @@ show();
         desc.Text = p.summary;
         if ~isempty(state.pipe) && ~isempty(state.form)   % keep what the page held, for coming back
             try
-                state.drafts.(state.pipe) = state.form.get(state.cfg);
+                state.drafts.(state.pipe) = state.form.draft(state.cfg);
             catch                                   % an invalid entry: keep the last good settings
                 state.drafts.(state.pipe) = state.cfg;
             end
@@ -277,7 +277,7 @@ show();
         if isempty(state.pipe), return, end
         if ~isempty(state.form)
             try
-                state.cfg = state.form.get(state.cfg);
+                state.cfg = state.form.draft(state.cfg);
             catch
             end
         end
@@ -353,6 +353,11 @@ show();
 
     function loadFile(file)
         cfg = seecat.config(file);
+        if strcmp(cfg.pipeline,'stat') && strcmp(cfg.design,'gamlss')
+            % A saved GAMLSS configuration has no GLM inference selection.
+            defaults = seecat.stat.defaults();
+            cfg.inference = defaults.inference;
+        end
         k = find(strcmp({pages.pipe}, cfg.pipeline), 1);
         select(pages(k).name);
         state.cfg = cfg;
