@@ -1,5 +1,7 @@
 *.m text eol=lf
 *.md text eol=lf
+Doc/manual/en/index.html text eol=lf
+Doc/manual/zh/index.html text eol=lf
 *.txt text eol=lf
 *.ini text
 *.fig binary

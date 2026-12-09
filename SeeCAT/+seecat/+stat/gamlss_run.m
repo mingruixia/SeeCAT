@@ -23,7 +23,7 @@ tableOut = maps(:,{'path','sub'});
 info = struct('Family',cfg.gamlss_family,'Design','gamlss','Observations',height(maps), ...
     'CandidateVoxels',nnz(mask),'Converged',counts(1),'Degenerate',counts(2),'Unconverged',counts(3), ...
     'Dropped',{unit.dropped},'Software',['SeeCAT ' seecat.version()]);
-info.Sources = strrep(maps.path,'\','/');
+info.Sources = sourceUris(cfg,maps.path);
 links = {'identity','log','identity','log'};
 devianceDescription = 'Minus twice the maximized log likelihood';
 aicDescription = 'AIC: deviance plus twice the number of coefficients';
@@ -77,4 +77,30 @@ result = struct('n_maps',height(maps),'n_voxels',counts(1),'n_degenerate',counts
         meta.Sources = info.Sources;
         seecat.util.publish_output(local,fullfile(out,[file '.nii.gz']),meta,pub);
     end
+end
+
+function uris = sourceUris(cfg,paths)
+[input,inputKey] = seecat.util.canonical_path(cfg.input_dir);
+[~,outputKey] = seecat.util.canonical_path(cfg.output_dir);
+name = '';
+if strcmp(inputKey,outputKey)
+    seecat.bids.write_description(cfg.output_dir);
+else
+    % One results folder can hold independent models from different inputs.
+    key = seecat.util.hash(inputKey);
+    name = ['statSource' key];
+    seecat.bids.write_description(cfg.output_dir,input,name,true);
+end
+listing = dir(cfg.input_dir);
+root = java.io.File(listing(1).folder).toPath().normalize();
+uris = cell(size(paths));
+for i = 1:numel(paths)
+    path = java.io.File(paths{i}).toPath().normalize();
+    rel = strrep(char(root.relativize(path).toString()),'\','/');
+    if isempty(rel) || strcmp(rel,'..') || startsWith(rel,'../')
+        error('SeeCAT:stat','Source image is outside the selected derivatives folder: %s',paths{i});
+    end
+    uri = java.net.URI('bids',[name ':' rel],[]);
+    uris{i} = char(uri.toASCIIString());
+end
 end

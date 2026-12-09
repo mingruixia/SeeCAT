@@ -1,5 +1,7 @@
-function write_description(output_dir,source_dir,sourceName)
+function write_description(output_dir,source_dir,sourceName,relativeLink)
 % Register the BIDS URI prefix used in sidecars without replacing other metadata.
+% With relativeLink, keep sibling datasets portable when they move together.
+if nargin < 4, relativeLink = false; end
 if nargin < 3, sourceName = 'raw'; end
 if nargin < 2, source_dir = ''; end
 out = seecat.util.canonical_path(output_dir);
@@ -12,7 +14,7 @@ if ~isempty(source_dir)
     if strcmp(a,b)
         link = '.';
     else
-        link = char(java.io.File(src).toURI().toASCIIString());
+        link = datasetLink(src,out,relativeLink);
     end
 end
 % Multiple pipeline plans may add different prefixes to the same description.
@@ -66,6 +68,19 @@ else
     seecat.util.write_json(tmp,d);
 end
 movefile(tmp,file,'f');
+end
+
+function link = datasetLink(src,out,relativeLink)
+source = java.io.File(src);
+link = char(source.toURI().toASCIIString());
+if ~relativeLink, return, end
+from = java.io.File(out).toPath();
+to = source.toPath();
+if ~from.getRoot().equals(to.getRoot()), return, end
+rel = strrep(char(from.relativize(to).toString()),'\','/');
+uri = java.net.URI([],[],['/' rel],[]);
+encoded = char(uri.toASCIIString());
+link = encoded(2:end);   % drop leading slash
 end
 
 function txt = insertLink(txt,name,value)

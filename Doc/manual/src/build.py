@@ -177,7 +177,7 @@ def build(lang):
            .replace('{{BODY}}', src).replace('{{VERSION}}', VERSION))
     d = os.path.join(MAN, lang)
     os.makedirs(d, exist_ok=True)
-    open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(out)
+    open(os.path.join(d, 'index.html'), 'w', encoding='utf-8', newline='\n').write(out)
     print('%s: %d sections, %d figures' % (lang, len(toc), nfig[0]))
     return src, toc
 

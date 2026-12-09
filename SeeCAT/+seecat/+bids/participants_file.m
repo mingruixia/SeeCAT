@@ -24,16 +24,36 @@ if isfile(description)
         end
     end
 end
-for i = 1:numel(links)
-    src = localFolder(links{i},root);
-    if isempty(src), continue, end
-    f = fullfile(src,'participants.tsv');
-    if isfile(f), return, end
-    f = fullfile(fileparts(fileparts(src)),'participants.tsv');
-    if isfile(f), return, end
+sources = cellfun(@(link) localFolder(link,root),links,'UniformOutput',false);
+sources = sources(~cellfun(@isempty,sources));
+if ~isempty(sources)
+    f = selectTable(fullfile(sources,'participants.tsv'),root);
+    if ~isempty(f), return, end
 end
-f = fullfile(fileparts(fileparts(root)),'participants.tsv');
-if ~isfile(f), f = ''; end
+
+% Inspect ancestors only after every explicit source has been checked.
+fallbacks = {};
+for folder = [sources,{root}]
+    [parent,name] = fileparts(fileparts(folder{1}));
+    if strcmp(name,'derivatives')
+        fallbacks{end+1} = fullfile(parent,'participants.tsv'); %#ok<AGROW>
+    end
+end
+f = selectTable(fallbacks,root);
+end
+
+function f = selectTable(candidates,root)
+f = '';
+candidates = candidates(cellfun(@isfile,candidates));
+if isempty(candidates), return, end
+[paths,keys] = cellfun(@seecat.util.canonical_path,candidates,'UniformOutput',false);
+[~,indices] = unique(keys,'stable');
+if numel(indices)>1
+    error('SeeCAT:bids:AmbiguousParticipants', ...
+        'Several participants.tsv files match %s. Set cfg.participants explicitly:\n  %s', ...
+        root,strjoin(paths(indices),[newline '  ']));
+end
+f = paths{indices};
 end
 
 function path = localFolder(link,root)
