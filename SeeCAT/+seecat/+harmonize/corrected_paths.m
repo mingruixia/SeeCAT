@@ -11,20 +11,13 @@ stamp = fileread(marker);
 done = jsondecode(stamp);
 options = seecat.util.plan_fields(cfg);
 options = rmfield(options,{'n_workers','overwrite','keep_work'});
-same = strcmp(done.config_hash,seecat.util.hash(options));
-% Legacy configurations precede the model-specific ICA-DP2 and HERON options.
+% A marker can predate the DeRed fields independently of the other
+% model-specific options. Compare each schema against the original settings.
+same = matchesOptions(done.config_hash,options);
 if ~same && ~ismember(cfg.method,{'ica_dp2','heron'})
     keys = fieldnames(options);
-    options = rmfield(options,keys(startsWith(keys,'ica_dp2_') | startsWith(keys,'heron_')));
-    same = strcmp(done.config_hash,seecat.util.hash(options));
-end
-% Earlier NIfTI markers predate one or both optional DeRed settings.
-if ~same
-    options = rmfield(options,'dered_store_id_hashes');
-    same = strcmp(done.config_hash,seecat.util.hash(options));
-end
-if ~same && isempty(options.dered_validation_dir)
-    same = strcmp(done.config_hash,seecat.util.hash(rmfield(options,'dered_validation_dir')));
+    legacyKeys = keys(startsWith(keys,'ica_dp2_') | startsWith(keys,'heron_'));
+    same = matchesOptions(done.config_hash,rmfield(options,legacyKeys));
 end
 if ~same || ~strcmp(done.input_hash,seecat.util.input_fingerprint(unit,cfg))
     error('SeeCAT:analyze','The model settings, selected inputs or participant values changed. Run Harmonize again.');
@@ -58,5 +51,16 @@ if ~isempty(legacy)
             error('SeeCAT:analyze','Multiple runs used the same output names. Rerun Harmonize with a distinct output label.');
         end
     end
+end
+end
+
+function same = matchesOptions(expected,options)
+same = strcmp(expected,seecat.util.hash(options));
+if same || strcmp(options.method,'dered'), return, end
+% Neither optional DeRed setting contributes to a NIfTI map fit.
+options = rmfield(options,'dered_store_id_hashes');
+same = strcmp(expected,seecat.util.hash(options));
+if ~same && isempty(options.dered_validation_dir)
+    same = strcmp(expected,seecat.util.hash(rmfield(options,'dered_validation_dir')));
 end
 end

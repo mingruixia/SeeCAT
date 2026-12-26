@@ -3,6 +3,7 @@
 ## 2.1.0 (2026-12-09)
 
 ### Fixed
+- Harmonize can compare maps from older runs that omitted optional DeRed settings while retaining the ICA-DP2 and HERON fields.
 - GAMLSS marks constant responses as degenerate even when floating-point rounding leaves a nonzero residual.
 - When several linked datasets have participants tables, select the intended table explicitly. A directly linked table takes precedence over a parent folder.
 - The Statistics map selector handles Suffix filters across multiple images. The Statistics form retains GLM correction settings when switching models.
