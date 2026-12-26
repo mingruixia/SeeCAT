@@ -149,6 +149,7 @@ X = table([T.run; regexprep(t1s, '\.nii(\.gz)?$', '')], ...
     'VariableNames', {'id', 'kind', 'exclude', 'reasons', 'warnings', 'decision', 'note'});
 xf = fullfile(d, 'qc_exclusions.tsv');
 if exist(xf, 'file')
+    seecat.qc.exclusions(fileparts(fileparts(xf)));
     old = seecat.io.read_tsv(xf);
     if all(ismember({'id', 'exclude', 'decision', 'note'}, old.Properties.VariableNames))
         old.note = cellstr(string(old.note));
@@ -181,11 +182,7 @@ function site = siteOf(output_dir, ids)
 site = repmat({''}, numel(ids), 1);
 f = seecat.bids.participants_file(output_dir);
 if isempty(f), return, end
-try
-    P = seecat.io.read_tsv(f);
-catch
-    return
-end
+P = seecat.bids.read_participants(f,{'site'});
 if ~ismember('site', P.Properties.VariableNames), return, end
 sub = regexp(ids, '^sub-[a-zA-Z0-9]+', 'match', 'once');
 [in, row] = ismember(sub, P.participant_id);

@@ -48,7 +48,7 @@ for i = 1:n
         if isempty(v) || all(isnan(v))
             v = '';
         else
-            v = strjoin(arrayfun(@(a) sprintf('%.6g', a), v, 'UniformOutput', false), ',');
+            v = strjoin(arrayfun(@(a) sprintf('%.17g', a), v, 'UniformOutput', false), ',');
         end
     end
     v = regexprep(char(v), '[\t\r\n]+', ' ');

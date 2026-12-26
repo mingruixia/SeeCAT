@@ -11,7 +11,7 @@ if (numel(D)==4 || size(D(2).X,2)>1) && ~isequal(cfg.n_workers,0) && license('te
     end
 end
 if workers>0, log('GAMLSS voxel fits use up to %d parallel workers.',workers); end
-[b,dev,status] = seecat.stat.gamlss_fit(Y,D,workers);
+[b,dev,status,diagValues] = seecat.stat.gamlss_fit(Y,D,workers);
 counts = [nnz(status==1),nnz(status==2),nnz(status==3)];
 if counts(1)==0
     error('SeeCAT:stat','No successful GAMLSS fits (%d degenerate, %d unconverged). Check the maps, mask and model complexity.',counts(2),counts(3));
@@ -23,6 +23,14 @@ tableOut = maps(:,{'path','sub'});
 info = struct('Family',cfg.gamlss_family,'Design','gamlss','Observations',height(maps), ...
     'CandidateVoxels',nnz(mask),'Converged',counts(1),'Degenerate',counts(2),'Unconverged',counts(3), ...
     'Dropped',{unit.dropped},'Software',['SeeCAT ' seecat.version()]);
+info.ModelVersion = 2;
+info.DiagnosticsPolicy = ['Status 2 includes exact fits on tested shrinking scale layers. ' ...
+    'Status 3 includes a mode shared by at least a third of observations (minimum 3) for sinh-arcsinh, ' ...
+    'an unresolved better start, extreme relative scale or an ill-conditioned Hessian. ' ...
+    'Finite multi-start checks do not guarantee global optimality.'];
+info.Coverage = unit.coverage;
+info.AdditionalMissingCodes = cfg.gamlss_missing;
+info.ScaleConvention = 'Predictor SD uses n-1. Spline uses x and d_j - d_(K-1), d_j=((x-k_j)_+^3-(x-k_K)_+^3)/(k_K-k_j).';
 info.Sources = sourceUris(cfg,maps.path);
 links = {'identity','log','identity','log'};
 devianceDescription = 'Minus twice the maximized log likelihood';
@@ -41,7 +49,7 @@ row = 0;
 for k = 1:numel(D)
     param = D(k).parameter;
     terms = D(k).names;
-    info.Parameters.(param) = struct('Predictors',{cfg.(['gamlss_' param])},'Terms',{terms},'Link',links{k});
+    info.Parameters.(param) = struct('Predictors',{cfg.(['gamlss_' param])},'Terms',{terms},'Link',links{k},'Encoding',{D(k).encoding});
     for j = 1:numel(terms)
         row = row+1;
         col = sprintf('%s%02d',param,j);
@@ -50,11 +58,16 @@ for k = 1:numel(D)
             'Link',links{k},'Term',terms{j},'DesignColumn',col,'Family',cfg.gamlss_family,'Estimation',info.Estimation),'float64');
     end
 end
+diagnostics = {'TiedFraction','MinSigma','MaxSigma','Objective','ObjectiveSpread','Starts'};
+info.Diagnostics = 'Duplicate fraction, sigma range, total negative log likelihood including penalty, multi-start spread and number of starts. Interpret only with fit status.';
+for j = 1:numel(diagnostics)
+    put(diagValues(j,:),['desc-gamlss' diagnostics{j} '_statmap'],struct('Description',diagnostics{j}),'float64');
+end
 put(dev,'desc-gamlss_stat-deviance_statmap',struct('Description',devianceDescription),'float64');
 put(dev+2*row,'desc-gamlss_stat-aic_statmap',struct('Description',aicDescription),'float64');
 put(ones(1,nnz(mask),'uint8'),'desc-mask_mask',struct('Description','GAMLSS analysis mask'),'uint8');
 put(status,'desc-gamlssFitStatus_dseg',struct('Description', ...
-    '0 outside mask, 1 converged, 2 constant or exact fit, 3 convergence or identifiability failure'),'uint8');
+    '0 outside mask, 1 converged, 2 constant, exact fit or unbounded scale, 3 unstable, excessive ties or convergence failure'),'uint8');
 labels = table((1:3)',{'converged';'degenerate';'unconverged'},'VariableNames',{'index','name'});
 tsv = fullfile(unit.work_dir,'fit_status.tsv');
 seecat.io.write_tsv(labels,tsv);

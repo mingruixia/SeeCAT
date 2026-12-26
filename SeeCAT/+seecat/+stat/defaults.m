@@ -19,6 +19,12 @@ cfg.gamlss_mu = {};                % participant columns or spline(column)
 cfg.gamlss_sigma = {};
 cfg.gamlss_nu = {};
 cfg.gamlss_tau = {};
+cfg.gamlss_factors = {};
+cfg.gamlss_numeric = {};
+cfg.gamlss_missing = {};
+cfg.zero_policy = 'exclude';
+cfg.tfce.scheme = 'auto';
+cfg.tfce.block_column = '';
 cfg.factor = '';                   % between: participants column; within (paired, anova1_rm): an entity, e.g. 'ses' or 'desc'
 cfg.levels = {};                   % levels of factor, in order (empty: as found)
 cfg.regressors = {};               % regression: participants columns, one model (S8)
@@ -48,6 +54,12 @@ spec = [
     'participants',      @(x) v.text(x) && (isempty(x) || exist(x, 'file') == 2), 'empty or a participants.tsv file'
     'design',            v.oneof(designs),                                  strjoin(designs, ', ')
     'gamlss_family',     v.oneof({'normal','sinh_arcsinh'}),                'normal or sinh_arcsinh'
+    'gamlss_factors', @iscellstr, 'categorical predictors'
+    'gamlss_numeric', @iscellstr, 'numeric predictors'
+    'gamlss_missing', @iscellstr, 'extra missing codes'
+    'zero_policy', v.oneof({'exclude','include'}), 'exclude or include'
+    'tfce.scheme', v.oneof({'auto','flip','perm','within'}), 'auto, flip, perm or within'
+    'tfce.block_column', v.text, 'exchangeability block column'
     'gamlss_mu',         @iscellstr,                                        'location terms'
     'gamlss_sigma',      @iscellstr,                                        'log-scale terms'
     'gamlss_nu',         @iscellstr,                                        'skewness terms'

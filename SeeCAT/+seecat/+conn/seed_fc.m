@@ -1,6 +1,6 @@
-function [r, z, empty] = seed_fc(Y, seeds)
+function [r, z, empty, degenerate] = seed_fc(Y, seeds)
 % SEED_FC  Seed-based correlation maps.
-%   [r, z, empty] = seecat.conn.seed_fc(Y, seeds)
+%   [r, z, empty, degenerate] = seecat.conn.seed_fc(Y, seeds)
 %
 % Y is T x V (good frames only), SEEDS is V x S logical (one column per
 % seed, over the same voxels). Each seed's series is the mean of its voxels
@@ -16,6 +16,7 @@ live = sd > 0 & all(isfinite(Y), 1);
 nS = size(seeds, 2);
 ts = zeros(T, nS);
 empty = false(1, nS);
+degenerate = empty;
 for s = 1:nS
     v = seeds(:, s)' & live;
     if ~any(v)
@@ -23,6 +24,7 @@ for s = 1:nS
         continue
     end
     ts(:, s) = mean(Y(:, v), 2);
+    degenerate(s) = std(ts(:,s))<=8*eps*mean(sd(v));
 end
 r = zscore0(ts)' * zscore0(Y) / (T - 1);
 r(:, ~live) = 0;
@@ -30,6 +32,7 @@ r(empty, :) = 0;
 r(~isfinite(r)) = 0;
 lim = 1 - double(eps('single'));    % double: a single bound would make r single
 r = min(max(r, -lim), lim);
+r(degenerate,:) = NaN;
 z = atanh(r);
 end
 

@@ -146,6 +146,11 @@ end
 if ~exist(bids_dir, 'dir')
     mkdir(bids_dir);
 end
+written = false(n,1);
+participantFile = fullfile(bids_dir,'participants.tsv');
+if any(~cellfun(@isempty,base)) && isfile(participantFile)
+    seecat.bids.read_participants(participantFile,{}, {},true);
+end
 for i = find(~cellfun(@isempty, base))'
     dst = fullfile(bids_dir, [base{i} '.nii.gz']);
     if exist(dst, 'file') && ~o.overwrite
@@ -167,10 +172,13 @@ for i = find(~cellfun(@isempty, base))'
         copyfile(a{1}, fullfile(bids_dir, [base{i} ext]), 'f');
     end
     seecat.util.write_json(fullfile(bids_dir, [base{i} '.json']), m);
+    written(i) = true;
 end
-describe(bids_dir, o.generator);
-addParticipant(bids_dir, sub, demographics(img));
-recordSessions(bids_dir, sub, studies, sesOf, img);
+if any(written)
+    describe(bids_dir, o.generator);
+    addParticipant(bids_dir, sub, demographics(img(written)));
+    recordSessions(bids_dir, sub, intersect(studies,{img(written).study},'stable'), sesOf(written), img(written));
+end
 T = report(sub, sesOf, img, base, A);
 tag = ['sub-' sub];
 if numel(unique(sesOf)) == 1 && ~isempty(sesOf{1})
@@ -827,45 +835,43 @@ end
 function addParticipant(bids_dir, sub, d)
 f = fullfile(bids_dir, 'participants.tsv');
 id = ['sub-' sub];
-if exist(f, 'file')
-    P = seecat.io.read_tsv(f);
+if isfile(f)
+    P = seecat.bids.read_participants(f,{}, {},true);
 else
-    P = table(cell(0, 1), 'VariableNames', {'participant_id'});
+    P = table(cell(0,1),'VariableNames',{'participant_id'});
 end
-k = find(strcmp(P.participant_id, id), 1);
+original = P;
+k = find(strcmp(P.participant_id,id));
 if isempty(k)
-    row = cell2table(repmat({''}, 1, width(P)), 'VariableNames', P.Properties.VariableNames);
-    for c = P.Properties.VariableNames
-        if isnumeric(P.(c{1}))
-            row.(c{1}) = NaN;
-        end
-    end
-    row.participant_id = {id};
-    P = [P; row];
-    k = height(P);
+    k = height(P)+1;
+    row = cell2table(repmat({'n/a'},1,width(P)),'VariableNames',P.Properties.VariableNames);
+    P = [P;row];
+    P.participant_id{k} = id;
 end
-if ~isempty(d.sex)
-    if ~ismember('sex', P.Properties.VariableNames)
-        P.sex = repmat({''}, height(P), 1);
-    elseif ~iscell(P.sex)                          % read back as numbers when all empty
-        P.sex = asText(P.sex);
-    end
-    if iscell(P.sex) && isempty(P.sex{k})
-        P.sex{k} = d.sex;
-    end
+values = {d.sex,sprintf('%.17g',d.age)};
+fields = {'sex','age'};
+for j = 1:2
+    name = fields{j};
+    if isempty(values{j}) || strcmp(values{j},'NaN'), continue, end
+    if ~ismember(name,P.Properties.VariableNames), P.(name) = repmat({'n/a'},height(P),1); end
+    if ismember(P.(name)(k),{'','n/a'}), P.(name){k} = values{j}; end
 end
-if ~isnan(d.age)
-    if ~ismember('age', P.Properties.VariableNames)
-        P.age = nan(height(P), 1);
-    end
-    if isnumeric(P.age) && isnan(P.age(k))
-        P.age(k) = d.age;
-    end
+if isequal(original,P), return, end
+tmp = [tempname(bids_dir) '.tsv'];
+fid = fopen(tmp,'w','n','UTF-8');
+if fid<0, error('SeeCAT:bids','Cannot stage participants.tsv.'); end
+closeFile = onCleanup(@() fclose(fid));
+fprintf(fid,'%s\n',strjoin(P.Properties.VariableNames,'\t'));
+for j = 1:height(P)
+    fprintf(fid,'%s\n',strjoin(P{j,:},'\t'));
 end
-seecat.io.write_tsv(P, f);
+clear closeFile
+check = seecat.bids.read_participants(tmp,{}, {},true);
+if ~isequal(P,check) || (isfile(f) && ~isequal(original,seecat.bids.read_participants(f,{}, {},true)))
+    error('SeeCAT:bids','Participant table changed or failed round-trip verification.');
 end
-
-%% ---- small helpers -------------------------------------------------------
+movefile(tmp,f,'f');
+end
 
 function k = firstRule(rules, m)
 k = 0;

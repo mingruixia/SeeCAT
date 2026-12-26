@@ -44,7 +44,10 @@ cols = unique([{cfg.site}, cfg.covariates(:)', cfg.nonlinear(:)'], 'stable');
 if ismember(cfg.method,{'ica_dp','ica_dp2'}), cols = union(cols,cfg.ica_loadings,'stable'); end
 if strcmp(cfg.method,'ica_dp2'), cols = union(cols,cfg.ica_dp2_screen,'stable'); end
 [maps, dropped, root] = seecat.bids.select_maps(cfg.input_dir, seecat.bids.map_selector(cfg), cfg.subjects, cfg.participants, cols, ...
-    cfg.qc_exclusions);
+    cfg.qc_exclusions,{cfg.site});
+if numel(unique(maps.sub))~=height(maps)
+    error('SeeCAT:harmonize','Select one map per subject. Repeated observations are not independent.');
+end
 if ismember(cfg.method,{'ica_dp','ica_dp2'})
     if strcmp(cfg.method,'ica_dp2') && ~isempty(cfg.ica_dp2_screen) && ...
             ~all(varfun(@isnumeric,maps(:,cfg.ica_dp2_screen),'OutputFormat','uniform'))

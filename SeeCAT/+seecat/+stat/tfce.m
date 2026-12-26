@@ -21,6 +21,10 @@ if ~(top > 0)
 end
 if nargin < 5 || isempty(dh)
     dh = top / 100;
+    levels = top * ((1:100) / 100);
+else
+    validateattributes(dh,{'numeric'},{'scalar','real','finite','positive'});
+    levels = dh*(1:floor(top/dh+8*eps(top/dh)));
 end
 % Only the bounding box of the positive voxels is labelled
 pos = vol > 0;
@@ -30,8 +34,8 @@ bj = min(j):max(j);
 bk = min(k):max(k);
 v = vol(bi, bj, bk);
 acc = zeros(size(v));
-for h = dh:dh:top
-    above = v >= h;
+for h = levels
+    above = v > 0 & v >= h - 64*eps(h);
     [lab, nc] = spm_bwlabel(double(above), conn);
     if nc == 0
         break

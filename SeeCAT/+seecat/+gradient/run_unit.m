@@ -16,7 +16,7 @@ function result = run_unit(unit, cfg, log)
 %    'none' keeps each run's own gradients (their order and sign may differ
 %    between runs).
 % Writes per run *_desc-grad<k><tag>_connectivity.nii.gz (k = 1..n_maps) with
-% a JSON sidecar (eigenvalues, variance explained), and in
+% a JSON sidecar (eigenvalues, relative retained diffusion weights), and in
 % group/gradients<tag>/ the reference maps and a table of every run's
 % eigenvalues. Steps 2 and 3 run on the parallel pool when there is one.
 
@@ -59,6 +59,7 @@ end
 eo = struct('n_components', cfg.n_components, 'sparsity', cfg.sparsity, 'kernel', cfg.kernel, 'alpha', cfg.alpha);
 G = cell(nr, 1);
 L = zeros(nr, cfg.n_components);
+raw = zeros(size(L));
 group = strcmp(cfg.align, 'group');
 Zsum = 0;
 workers = poolWorkers(cfg);
@@ -66,7 +67,7 @@ t = tic;
 parfor (r = 1:nr, workers)
     Yn = load(files{r}, 'Yn').Yn;
     R = corrNodes(Yn);
-    [g, l] = seecat.gradient.embed(R, eo);
+    [g, l, raw(r,:)] = seecat.gradient.embed(R, eo);
     G{r} = g;
     L(r, :) = l;
     if group
@@ -110,7 +111,9 @@ for r = 1:nr
     src = [seecat.bids.derivative_prefix(cfg) strrep(runs(r).bold(numel(cfg.input_dir) + 2:end), '\', '/')];
     meta = base;
     meta.Lambdas = L(r, :);
-    meta.VarianceExplained = L(r, :) / sum(L(r, :));
+    meta.RawRetainedEigenvalues = raw(r,:);
+    meta.RetainedDiffusionWeightSum = sum(L(r,:));
+    meta.RelativeRetainedDiffusionWeights = L(r,:) / sum(L(r,:));
     meta.FramesUsed = frames(r, 1);
     meta.FramesTotal = frames(r, 2);
     meta.Sources = {src};
@@ -156,7 +159,11 @@ end
 ids = arrayfun(@(u) u.id, runs, 'UniformOutput', false);
 T = [table(ids(:), 'VariableNames', {'run'}), array2table(L, 'VariableNames', ...
     arrayfun(@(k) sprintf('lambda%d', k), 1:cfg.n_components, 'UniformOutput', false))];
-T.var_explained_1 = L(:, 1) ./ sum(L, 2);
+T.retained_weight_sum = sum(L,2);
+for j = 1:cfg.n_components
+    T.(sprintf('raw_lambda%d',j)) = raw(:,j);
+end
+T.relative_retained_weight_1 = L(:, 1) ./ sum(L, 2);
 if ~isempty(ref)                                  % similarity of each run's first gradient to the reference
     T.r_grad1_reference = cellfun(@(a) corrOk(a(:, 1), ref(:, 1)), A(:));
 end
@@ -164,7 +171,7 @@ tf = fullfile(unit.work_dir, 'lambdas.tsv');
 seecat.io.write_tsv(T, tf);
 seecat.util.publish_output(tf, fullfile(gdir, sprintf('gradients%s_lambdas.tsv', N.tag)), [], opt);
 result = struct('n_runs', nr, 'n_nodes', N.n, 'n_common_nodes', nnz(common), ...
-    'var_explained_1', mean(T.var_explained_1));
+    'relative_retained_weight_1', mean(T.relative_retained_weight_1));
 end
 
 function [Yn, present] = nodeSeries(S, N)

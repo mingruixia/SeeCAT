@@ -2028,6 +2028,74 @@
       ]
     },
     {
+      "path": "gamlss_factors",
+      "label": "Factors",
+      "section": "GAMLSS",
+      "advanced": false,
+      "widget": "labels",
+      "default": "",
+      "help": "Categorical predictors, including numeric site codes. Use the column names from the terms.",
+      "choices": []
+    },
+    {
+      "path": "gamlss_numeric",
+      "label": "Numeric",
+      "section": "GAMLSS",
+      "advanced": false,
+      "widget": "labels",
+      "default": "",
+      "help": "Require numeric values for these predictors.",
+      "choices": []
+    },
+    {
+      "path": "gamlss_missing",
+      "label": "Missing codes",
+      "section": "GAMLSS",
+      "advanced": false,
+      "widget": "labels",
+      "default": "",
+      "help": "Additional missing tokens such as -999.",
+      "choices": []
+    },
+    {
+      "path": "zero_policy",
+      "label": "Zero values",
+      "section": "Input",
+      "advanced": false,
+      "widget": "choice",
+      "default": "exclude",
+      "help": "Include valid zeros only with an explicit coverage mask or GM mask.",
+      "choices": [
+        "exclude",
+        "include"
+      ]
+    },
+    {
+      "path": "tfce.scheme",
+      "label": "TFCE scheme",
+      "section": "Inference",
+      "advanced": true,
+      "widget": "choice",
+      "default": "auto",
+      "help": "Custom designs only. Sign flips assume independent symmetric errors. Use within for exchangeability blocks.",
+      "choices": [
+        "auto",
+        "perm",
+        "flip",
+        "within"
+      ]
+    },
+    {
+      "path": "tfce.block_column",
+      "label": "TFCE blocks",
+      "section": "Inference",
+      "advanced": true,
+      "widget": "text",
+      "default": "",
+      "help": "Custom design TSV column for within-block permutations. Excluded from the model.",
+      "choices": []
+    },
+    {
       "path": "gamlss_mu",
       "label": "Location",
       "section": "GAMLSS",
@@ -2148,7 +2216,7 @@
       "advanced": false,
       "widget": "mask",
       "default": "gm",
-      "help": "The voxels tested.\n\nGrey matter (gm, default): SeeCAT's grey-matter mask (SPM TPM GM > 0.2).\nWhole brain (brain): no extra mask.\nMask file: your own NIfTI image in MNI space (voxels > 0), e.g. a region of interest for a small-volume analysis; choose it with the folder button.\n\nIn every case only voxels that are non-zero in every subject's map are kept. A smaller mask means a milder correction.",
+      "help": "The voxels tested.\n\nGrey matter (gm, default): SeeCAT's grey-matter mask (SPM TPM GM > 0.2).\nWhole brain (brain): no extra mask.\nMask file: your own NIfTI image in MNI space (voxels > 0), e.g. a region of interest for a small-volume analysis; choose it with the folder button.\n\nBy default voxels must be finite and nonzero in every map. A smaller mask means a milder correction.",
       "choices": []
     },
     {

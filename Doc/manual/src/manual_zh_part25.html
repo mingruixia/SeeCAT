@@ -75,6 +75,7 @@ sub-CSUHC0002_T1w         T1w   0                           cnr outlier         
 <p>后续步骤按标识一次采集的实体（sub、ses、task、acq、ce、rec、dir、run、echo）把文件与该列表对应起来，因此由被剔除 run 得到的所有图，以及被剔除 T1 的 VBM 图，都不会参与分析。修改列表不会让已完成的单元重新计算。</p>
 
 <h3>Seed FC</h3>
+<p>在配套 JSON 中，<code>EmptySeed</code> 表示没有可用体素。<code>DegenerateMean</code> 表示种子均值时序没有变异，此时掩膜内的相关系数无法定义，记为 NaN。</p>
 <p>基于种子点的功能连接。对每个 run 和每个种子点，计算种子点体素（有信号的体素，使用剔除后保留的帧）的平均信号与结果 mask 内每个体素的相关（Mask：默认为脑 mask，也可选灰质或 mask 文件；见下文“掩膜”），写出 Pearson r 图和 Fisher z 图（z = atanh r）。Harmonize 和 Statistics 请使用 z 图。</p>
 <p><b>个体连接图的可靠性。</b>记录每个 run 在剔除坏帧后的有效分钟数。核查某位被试的连接图时，可分别在两个独立 run 或 session 上使用相同种子点、预处理设置和空间掩膜计算连接图。在两张图的共同有效体素内，计算未经阈值化的 z 图之间的空间相关，并报告两次的有效时长和相关系数。所需时长取决于采集方式和研究指标。一项纳入 8 名青少年的多回波研究使用了约 80 分钟的数据，发现连接可靠性和网络边界稳定性随数据量变化的程度不同。<a href="https://pubmed.ncbi.nlm.nih.gov/42508279/">青少年精细功能映射研究</a>。</p>
 {{IMG fc_page.png | 两个球形种子点（PCC 和 mPFC）的 Seed FC。表格中球形和 mask 可以混合；Check 列显示某行还缺什么。}}
@@ -117,6 +118,7 @@ seecat.run(cfg);</code></pre>
 <p>时间和内存随体素数的平方增长：3 mm 时灰质约 5 万个体素，每个 run 几秒到一分钟；2 mm 时体素数是其 3.4 倍，计算量超过 10 倍。</p>
 
 <h3>Gradients</h3>
+<p><code>RelativeRetainedDiffusionWeights</code> 将各分量的 λ/(1−λ) 除以保留分量的变换值之和。分母随保留数量变化，请勿解读为总方差解释率。</p>
 <p>连接梯度（Margulies et al. 2016）：连接模式在皮层上变化的主要轴线，第一梯度通常从感觉运动皮层延伸到默认网络。对每个 run：</p>
 <ol>
 <li>节点信号：每个节点（更粗的 MNI 网格中的体素，或图谱分区）内该 run 脑 mask 体素的平均（按 Mask mode，也可以是组 mask 体素，或 mask/图谱中有信号的体素；见 Seed FC 下的“掩膜”），使用剔除后保留的帧；</li>
@@ -142,7 +144,7 @@ seecat.run(cfg);</code></pre>
 <pre><code>sub-01/func/…_desc-grad1Vox4_connectivity.nii.gz   该 run 对齐后的梯度 1（2、3 …… 直到 Maps written）
 group/gradientsVox4/gradientsVox4_desc-grad1_reference.nii    最终参考（对齐后各 run 的平均）
 group/gradientsVox4/gradientsVox4_desc-grad1_groupmatrix.nii  组平均矩阵的梯度
-group/gradientsVox4/gradientsVox4_lambdas.tsv     每个 run 的特征值、解释的方差、与参考的相关</code></pre>
+group/gradientsVox4/gradientsVox4_lambdas.tsv     各 run 的原始特征值及保留扩散分量的相对权重、与参考的相关</code></pre>
 
 <h3>Harmonize</h3>
 <p>多中心研究的每张图都带有中心和扫描仪差异。Harmonize 在计算指标（Seed FC、Degree、Gradients、VBM）之后、统计之前，从被试图中去除这些差异，同时保留你要检验的效应。校正后的图写在原图旁边，desc 标签加上后缀（<code>desc-PCC</code> → <code>desc-PCCComBat</code>）。</p>
@@ -165,6 +167,7 @@ group/gradientsVox4/gradientsVox4_lambdas.tsv     每个 run 的特征值、解�
 <h4>Analyze：比较校正前后的中心差异</h4>
 <p>在 Input 中选择每名独立被试的一张已配准三维 NIfTI 图，并指定 <code>participants.tsv</code> 中的中心列。点击 Input 与 Model 之间的 <b>Analyze</b>。软件逐体素检验各中心的均值是否相等，将 Site 作为分类因子，并调整 Model 中选择的连续、分类及样条协变量。输入筛选、QC 排除和掩膜同样生效。若同一被试选中多张图，或中心与协变量完全混杂，界面会提示调整选择。仅检验每张图均为有限非零值、且拟合后有残差变异的体素。</p>
 <p>表格列出未校正 p &lt; 0.05、0.01、0.001，BH 校正 FDR q &lt; 0.05，以及体素级 FWE p &lt; 0.05 的显著体素数。FWE 沿用 Statistics 的 SPM 阈值，根据残差平滑度及搜索体积计算；无法估计空间平滑度时，按有效检验体素数做 Bonferroni 校正，并在表中标明。选择阈值后点击 <b>Viewer</b>，即可查看这批显著体素的 F 值。修改表单后需重新 Analyze。预分析可独立运行。DeRed 单源中心的应用 PNG 本身无法提供此检验所需的多中心三维图像。</p>
+<p>对重叠选图使用不同标签，每人选择一张三维图。复用前会核对输出内容。旧结果若无摘要，须先重跑再比较。同一训练集上的站点检验仅作描述。</p>
 <p>运行 Harmonize 后，保留原设置并点击 <b>Compare before / after</b>。软件按被试及运行记录配对原图和已输出的校正图。两列采用相同的协变量，仅统计前后都存在残差变异的共同体素；校正产生的零值也参与检验。体素级 FWE 分别估计两次的残差平滑度，若任一侧无法估计，两列均采用 Bonferroni 校正。面板同时报告共同体素内中心偏 η² 的均值。在 <b>Viewer</b> 中可选择任一阶段的阈值 F 图、偏 η² 图，或查看全部共同体素的偏 η² 差值（校正后减校正前）。在同一 Viewer 窗口的 Layers 列表中即可切换这些图。差值为负表示中心效应减弱。校正后计数仅用于描述本批数据。检验沿用原自由度，未计入估计校正参数的影响。按中心拟合均值的方法本身就可能使显著体素数归零，泛化效果须用独立数据评价；评估 DeRed 时，应另用未参加训练的旅行被试，在相同切片位置与目标中心图像配对比较。</p>
 <h4>ICA-DP 被试图校正</h4>
 <p>每名被试选择一张图。将同一次 ICA 分解的被试载荷按 participant_id 对齐，作为数值列加入 participants.tsv。选择 ICA-DP，在 ICA loading columns 中列出各成分列名，并指定要保留的协变量。软件逐成分做单因素方差分析，按所选显著性水平和多重比较方法筛选与中心相关的载荷，先从这些载荷中投影去除要保护的线性和样条效应，再从图像中移除剩余载荷张成的子空间。无显著成分时保留掩膜内原值。默认输出标签为 ICADP，高级选项 ICA significance level 和 ICA multiple comparisons 控制筛选。默认显著性水平为 0.05，采用 Bonferroni 校正。该方法将显著性水平除以成分数，控制至少误选一个成分的概率，筛选成分较多时可能较保守。选择 <code>fdr_bh</code> 可用 Benjamini–Hochberg 方法控制所选成分中误选比例的期望值。选择 <code>none</code> 则将各成分的原始 p 值与设定的显著性水平比较。组报告记录显著性水平、校正方法、载荷列名、原始和校正后的 p 值、入选成分序号与实际移除的秩。<a href="https://github.com/Yuxing-Hao/ICA-DP_Harmonization">ICA-DP 上游实现与引用</a>。</p>
@@ -216,9 +219,13 @@ cfg.dered_training_dir = ''; cfg.input_dir = newApplicationRoot; seecat.run(cfg)
 <tr><td><code>custom</code></td><td>自定义设计矩阵</td><td>Design TSV、Contrasts</td><td>–</td></tr>
 </table>
 <p>协变量会去均值；文本协变量转为去均值的哑变量列。<b>Variance</b> 为 unequal（anova1_rm 的默认）时，与 SPM 一样用 ReML 估计非球形性。</p>
+<p>默认要求每张图的体素值均有限且非零。若零为有效值，选择覆盖掩膜文件或灰质掩膜，并将 <code>zero_policy</code> 设为 <code>include</code>。报告列出剔除计数。GLM 会剔除数值上精确拟合的体素并另存 <code>desc-nonestimable_mask</code>。图像协变量按设计表中的源文件重采样后逐体素跨行中心化。</p>
+<p>自定义设计的图像路径须唯一。请在 Input 指定衍生数据根目录以应用 QC 排除表，也可将 <code>reports/qc_exclusions.tsv</code> 放在设计表所在目录。检查日志中的剔除记录。对自定义截距做 TFCE 时，仅在零假设下误差独立且对称时选择 <code>tfce.scheme = 'flip'</code>。块内交换选 <code>within</code> 并在 <code>tfce.block_column</code> 填写块编号列名。块编号仅限制交换范围，不进入回归矩阵，也不会自动拟合重复测量的协方差结构。</p>
 <h4>逐体素拟合 GAMLSS</h4>
+<p>用 <code>gamlss_factors</code> 指定分类变量，如纯数字站点编码。用 <code>gamlss_numeric</code> 指定必须为数值的变量，用 <code>gamlss_missing</code> 指定额外缺失码，如 <code>-999</code>。界面中以逗号分隔，脚本中用文本元胞数组。其他列自动推断类型。报告保存水平字典、参照组、结点、中心和尺度。</p>
+<p>先看拟合状态。状态 2 包括尺度可无限收缩的情形。状态 3 包括不稳定解，四参数模型还会标记某一取值出现至少 3 次且占比达到三分之一的体素。结合并列比例、尺度范围、含惩罚的负对数似然、初值数和目标差距判断。多初值搜索不能保证全局最优。</p>
 <p>每位独立被试选择一张已配准的三维图，设置掩膜和分析名称，然后在 <b>Design</b> 选择 <b>gamlss</b>。选 <code>normal</code> 可拟合条件均值与标准差；选 <code>sinh_arcsinh</code> 可同时拟合位置、尺度、偏度和尾部参数。正态模型采用最大似然法。四参数模型使用二次惩罚，以等尺度正态拟合的位置和尺度为参照，同时将偏度向 0、尾部参数向 1 收缩。全脑分析前可先在感兴趣区检查拟合情况和耗时。</p>
-<p>分别为每个参数填写参与者表中的列名。例如，在 Location 填 <code>spline(age), sex</code>，在 Log scale 填 <code>age</code>，即可用非线性年龄效应和性别解释位置，同时允许尺度随年龄变化。留空表示仅拟合截距。数值列按样本均值和标准差标准化；文本分类变量以排序后的第一类为参照。自然三次样条固定为三个自由度，以自变量的范围和两个三分位点作为结点。图像筛选、QC 剔除和所有被试共同有效且非零的体素掩膜沿用 Statistics 的规则。不同队列或分布请分别命名运行。</p>
+<p>分别为每个参数填写参与者表中的列名。例如，在 Location 填 <code>spline(age), sex</code>，在 Log scale 填 <code>age</code>，即可用非线性年龄效应和性别解释位置，同时允许尺度随年龄变化。留空表示仅拟合截距。数值列按样本均值和标准差标准化；文本分类变量以排序后的第一类为参照。自然三次样条固定为三个自由度，以自变量的范围和两个三分位点作为结点。图像筛选、QC 剔除和默认的共同有效且非零体素掩膜沿用 Statistics 的规则。不同队列或分布请分别命名运行。</p>
 <pre>cfg = seecat.config('stat'); cfg.name = 'AgeDistribution';
 cfg.input_dir = derivatives; cfg.maps = struct('desc','PCC','stat','z');
 cfg.design = 'gamlss'; cfg.gamlss_family = 'normal';
@@ -256,7 +263,7 @@ seecat.run(cfg);</pre>
 <ul>
 <li><b>布局</b>：Orthogonal（三个视图和光标信息）、Single（一个大视图和三个缩略图）、Mosaic（同一方向的多张切片）。</li>
 <li><b>底图</b>：按图的空间自动选择（IXI549Space 用 ch2，MNI152NLin2009cAsym 用 ICBM152 2009c），也可从下拉框选择。</li>
-<li><b>阈值</b>：按数值或按 p 值。对 SeeCAT 的统计图（以及头信息中有自由度的 SPM 风格统计图），p 阈值可以做校正（cluster FWE、voxel FWE、voxel FDR），使用与 Statistics 相同的代码，因此查看器与统计结果一致。还可设置方向（+、−、±）、最小团块大小、颜色和不透明度。</li>
+<li><b>阈值</b>：按数值或按 p 值。重新校正时请打开 SeeCAT 原始未阈值化的 T 或 F 图，并将配套 JSON 和 <code>_desc-mask_mask.nii.gz</code> 留在同一目录。掩膜内统计量为零的体素也计入检验总数。其他图仍可查看未校正结果。还可设置方向（+、−、±）、最小团块大小、颜色和不透明度。</li>
 <li><b>团块</b>：团块表列出峰值和图谱标签（SPM 自带的 Neuromorphometrics；安装 BrainNet Viewer 后还有 AAL 和 Brodmann）；点击某行，光标移到该处。Export TSV 保存团块表。</li>
 <li><b>时间序列</b>：对四维序列，显示光标处体素的信号以及 FD 和被标记的帧；滑块和 Play 逐帧浏览。</li>
 <li><b>Save image</b> 把当前视图存为 PNG；<b>Save map</b> 把阈值化后的图存为 NIfTI；<b>Surface</b> 在 BrainNet Viewer 中把图显示到皮层上。</li>

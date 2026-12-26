@@ -2,6 +2,7 @@
 <p>本章每节介绍一个页面：用途、原理、全部选项（表格由软件本身生成，与窗口中的选项完全一致）、读写的文件，以及脚本用法。标有 <span class="tag">高级</span> 的选项需勾选 <b>Show advanced options</b> 后才显示。多个页面共用的选项（去噪、剔除、质量控制、输出、选择、运行）集中在 6.12 至 6.15 节介绍。</p>
 
 <h3>Import to BIDS</h3>
+<p><code>participant_id</code> 必须唯一。导入保留已有字段的文本，仅在实际写出影像后更新被试信息。若已有 QC 排除表，每个运行键须唯一，排除标志须为 0 或 1。遇到格式错误请先修正表格。</p>
 <p>把现有数据整理成 BIDS 数据集。源文件夹可以是 DICOM 文件，用内置的 dcm2niix 转换；也可以是 NIfTI 图像，按原样整理。NIfTI 图像可以是扫描仪或影像平台导出的带 .json 说明文件的数据，也可以是没有说明文件的旧 .nii、.nii.gz 或 .img 数据。SeeCAT 自动识别被试、扫描次数和图像，为每张图像拟定 BIDS 名称；写入任何文件之前，都可以先修改这些名称。源文件夹只读不改。</p>
 {{IMG import_page.png | 对 NIfTI 导出数据点击 Preview names 后的 Import to BIDS 页：每张图像及其拟定的 BIDS 名称（bids 列可编辑），以及不整理的图像和原因。}}
 
@@ -136,6 +137,7 @@ S = seecat.bids.from_dicom('D:/study/dicom', 'D:/study/bids');                  
 <p>输入是压缩格式时输出为 .nii.gz，否则为 .nii。工作文件位于输出文件夹旁的 <code>seecat_work</code>，单元成功后删除（除非勾选 Keep work files）。</p>
 
 <h3>fMRIPrep denoising</h3>
+<p>BOLD 与脑掩膜必须具有相同网格。若不一致，请先用最近邻重采样对齐掩膜。被标记的帧由插值替代，覆盖范围与加回的均值依据未标记帧计算。后续分析在 <code>censor</code> 下剔除这些帧，在 <code>interp_keep</code> 下保留。只允许差分及其平方在首帧缺失，其他混杂变量缺失请先处理。</p>
 <p>用于已经过 fMRIPrep 预处理的数据。对所选空间中的每个 BOLD run，读取 <code>*_desc-preproc_bold</code>、它的脑 mask 和混杂变量表，去掉 fMRIPrep 标记的非稳态帧，用 SeeCAT 自己的规则替换 fMRIPrep 的头动离群列（所有输入使用同一个 FD 规则），然后按与 Preprocessing 完全相同的方式去噪、剔除和平滑。输出文件名也相同，因此 Seed FC、Degree、Gradients 和 Statistics 的用法不变。这里不计算 IQM（fMRIPrep 的输出中没有原始数据）；头动、覆盖率和配准检查照常进行（如果存在 fMRIPrep 在输出空间的组织图，配准检查会使用它们）。</p>
 {{IMG fmriprep_page.png | fMRIPrep denoising 页。}}
 {{PARAMS fmriprep Input}}

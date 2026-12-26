@@ -111,7 +111,7 @@ seecat.run('my_prep.json');                  % a configuration saved from the wi
 <p>Each pipeline splits its work into <b>units</b>: one BOLD run for Preprocessing, fMRIPrep denoising, Seed FC and Degree; one unit for a group step (Gradients, Harmonize, Statistics). When a unit finishes, SeeCAT records its settings. Running again:</p>
 <ul>
 <li>skips a unit that finished with the same settings (Overwrite runs it again);</li>
-<li>runs a unit again when its settings changed, after deleting the files it wrote before;</li>
+<li>temporarily sets aside a completed unit when settings change and restores its files if the replacement fails with a handled error;</li>
 <li>resumes a unit that failed at the step where it stopped, from its work folder;</li>
 <li>never leaves a failed unit's partial outputs among the derivatives.</li>
 </ul>

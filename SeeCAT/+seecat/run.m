@@ -35,9 +35,9 @@ function summary = run(cfg)
 %
 % Each unit gets unit.manifest (logs/outputs/<pipeline>_<unit>.txt); the
 % pipeline lists every derivative there with seecat.util.record_output
-% before writing it. When a unit runs (is not skipped), the files of its
-% previous manifest are deleted first, and if it fails, what it wrote is
-% deleted too: a failed unit leaves no derivatives.
+% before writing it. Completed units are held in a rollback folder under
+% logs during replacement. On a caught failure, remove partial outputs
+% and restore the previous manifest, files and completion marker.
 %
 % SUMMARY is a table: unit, status ('ok', 'skipped' or 'failed'), seconds,
 % message, then the fields each unit reports (e.g. mean FD).
@@ -150,6 +150,19 @@ if isempty(lock)
     log('%s', message);
     return
 end
+mapsUnit = strcmp(p,'harmonize') && ~ismember(cfg.method,{'heron','dered'});
+if mapsUnit
+    try
+        mapLock = seecat.util.unit_lock(fullfile(logDir,'locks','shared_map_targets'),runId);
+        if isempty(mapLock), error('SeeCAT:output','Another harmonization is publishing maps. Retry later.'); end
+        seecat.harmonize.check_targets(unit,cfg);
+    catch err
+        status = 'failed';
+        message = err.message;
+        log('%s',message);
+        return
+    end
+end
 [inHash, inFiles] = seecat.util.input_fingerprint(planned, cfg);   % not its manifest or work folder
 seecat.util.protected_inputs(inFiles);
 unprotect = onCleanup(@() seecat.util.protected_inputs({})); %#ok<NASGU>
@@ -167,6 +180,8 @@ if ~cfg.overwrite && exist(marker, 'file')
         missing = missingOutputs(unit.manifest, cfg.output_dir);
         if ~isempty(missing)
             why = sprintf('%d output(s) are missing, e.g. %s', numel(missing), missing{1});
+        elseif mapsUnit && (~isfield(m,'output_hash') || ~strcmp(m.output_hash,seecat.util.output_digest(unit.manifest,cfg.output_dir)))
+            why = 'published content changed';
         end
     end
     if isempty(why)
@@ -177,19 +192,37 @@ if ~cfg.overwrite && exist(marker, 'file')
     end
     log('finished before, but %s: running again', why);
 end
-if exist(marker, 'file')
-    delete(marker);
-end
-n = clearOutputs(unit.manifest, cfg.output_dir);
-if n > 0
-    log('removed %d derivative(s) of the previous run', n);
-end
-if cfg.overwrite && exist(unit.work_dir, 'dir')
-    rmdir(unit.work_dir, 's');
-end
-
 t = tic;
+backup = tempname(logDir);
+saved = cell(0,2);
+started = false;
 try
+    % Move within the same volume. Preserve the last complete unit until commit.
+    if isfile(marker) && isfile(unit.manifest)
+        files = strip(splitlines(string(fileread(unit.manifest))));
+        paths = [string(marker);string(unit.manifest);fullfile(cfg.output_dir,files(files~=""))];
+        mkdir(backup);
+        keep = seecat.util.protected_inputs();
+        root = fileKey(cfg.output_dir);
+        for i = 1:numel(paths)
+            f = char(paths(i));
+            key = fileKey(f);
+            if ~startsWith(key,[root '/']) || (i>2 && startsWith(key,[root '/logs/']))
+                error('SeeCAT:output','Invalid output manifest path: %s',f);
+            end
+            if ~isfile(f) || ismember(key,keep), continue, end
+            dst = fullfile(backup,sprintf('%08d',i));
+            movefile(f,dst);
+            saved(end+1,:) = {f,dst}; %#ok<AGROW>
+        end
+    else
+        if isfile(marker), delete(marker); end
+        clearOutputs(unit.manifest,cfg.output_dir);
+    end
+    started = true;
+    if cfg.overwrite && exist(unit.work_dir, 'dir')
+        rmdir(unit.work_dir, 's');
+    end
     result = feval(['seecat.' p '.run_unit'], unit, cfg, log);
     if isempty(result)
         result = struct();
@@ -200,6 +233,7 @@ try
         'code_hash', codeHash, 'seecat_version', seecat.version(), ...
         'finished', char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm:ss')), ...
         'seconds', seconds, 'result', result);
+    if mapsUnit, m.output_hash = seecat.util.output_digest(unit.manifest,cfg.output_dir); end
     seecat.util.write_json(marker, m);
     if ~cfg.keep_work && exist(unit.work_dir, 'dir')
         rmdir(unit.work_dir, 's');
@@ -210,10 +244,18 @@ catch err
     seconds = toc(t);
     message = strtok(err.message, newline);
     log('FAILED: %s', getReport(err, 'extended', 'hyperlinks', 'off'));
-    n = clearOutputs(unit.manifest, cfg.output_dir);
-    if n > 0
-        log('removed %d derivative(s) written before the failure', n);
+    if started
+        if isfile(marker), delete(marker); end
+        clearOutputs(unit.manifest,cfg.output_dir);
     end
+    for j = size(saved,1):-1:1
+        movefile(saved{j,2},saved{j,1},'f');
+    end
+    if ~isempty(saved), log('Restored the previous completed unit.'); end
+end
+if isfolder(backup)
+    [ok,msg] = rmdir(backup,'s');
+    if ~ok, log('Could not remove rollback folder %s: %s',backup,msg); end
 end
 end
 
@@ -262,6 +304,10 @@ files = strsplit(strtrim(fileread(manifest)), newline);
 for i = 1:numel(files)
     f = fullfile(outDir, strtrim(files{i}));
     if ~isempty(strtrim(files{i})) && exist(f, 'file') == 2 && ~ismember(fileKey(f), keep)
+        root = fileKey(outDir);
+        if ~startsWith(fileKey(f),[root '/']) || startsWith(fileKey(f),[root '/logs/'])
+            error('SeeCAT:output','Invalid output path %s.',f);
+        end
         delete(f);
         n = n + 1;
     end

@@ -55,14 +55,37 @@ pKX = pinv(KX);
 KWY = W * Y;
 R = eye(n) - KX * pKX;
 trRV = trace(R * Vw);
+if rank(KX)>=n || ~(trRV>0)
+    error('SeeCAT:stat','No residual degrees of freedom for permutation.');
+end
+if strcmp(opt.scheme,'within') && (numel(opt.blocks)~=n || any(ismissing(opt.blocks(:))) || numel(unique(opt.blocks))==n)
+    error('SeeCAT:stat','Specify one exchangeability block per row and allow at least one swap.');
+end
+if strcmp(opt.scheme,'perm') && rank(X)==1 && all(X==X(1,:),'all')
+    error('SeeCAT:stat','Row permutation cannot test an intercept. Use sign flips only for symmetric independent errors.');
+end
 
 % Fixed parts of each contrast's statistic and its nuisance residuals
 K = numel(con);
 C = cell(K, 1);
 for k = 1:K
     w = double(con(k).weights);
+    if ismember(opt.scheme,{'perm','within'})
+        scores = w*pKX;
+        groups = ones(n,1);
+        if strcmp(opt.scheme,'within'), groups = findgroups(opt.blocks(:)); end
+        centered = scores;
+        for g = unique(groups)'
+            rows = groups==g;
+            centered(:,rows) = scores(:,rows)-mean(scores(:,rows),2);
+        end
+        if rank(centered,64*eps(norm(scores))*n)<rank(scores)
+            error('SeeCAT:stat','The chosen exchanges cannot test this contrast. Check blocks or use flip only for independent symmetric errors.');
+        end
+    end
     c.T = strcmpi(con(k).type, 't');
     c.w = w;
+    c.tol = seecat.stat.residual_tol(KX,pKX);
     if c.T
         c.den = w * (pKX * Vw * pKX') * w';
     else
@@ -84,7 +107,11 @@ B = size(idx, 2);
 maxNull = zeros(B, K);
 obs = cell(K, 1);
 for k = 1:K
-    obs{k} = seecat.stat.tfce(onMask(con(k).stat, mask), opt.E, opt.H, 26);
+    [observed,unbounded] = statistic(C{k},C{k}.Rz,KX,pKX,trRV);
+    if unbounded || any(~isfinite(con(k).stat))
+        error('SeeCAT:stat','Exclude non-estimable observations before permutation.');
+    end
+    obs{k} = seecat.stat.tfce(onMask(observed,mask),opt.E,opt.H,26);
     maxNull(1, k) = max(obs{k}(:));
 end
 E = opt.E;
@@ -94,7 +121,11 @@ parfor (b = 2:B, opt.workers)
     for k = 1:K
         c = C{k};
         Ys = c.Rz(idx(:, b), :) .* sgn(:, b);
-        s = statistic(c, Ys, KX, pKX, trRV);
+        [s,unbounded] = statistic(c, Ys, KX, pKX, trRV);
+        if unbounded
+            row(k) = Inf;  % Conservative maximum for an exact positive null fit
+            continue
+        end
         t = seecat.stat.tfce(onMask(s, mask), E, H, 26);
         row(k) = max(t(:));
     end
@@ -103,13 +134,13 @@ end
 P = struct('name', {}, 'tfce', {}, 'p_fwe', {}, 'n_perm', {}, 'scheme', {}, 'max_null', {});
 for k = 1:K
     t = obs{k}(mask)';
-    p = mean(maxNull(:, k) >= t, 1);           % the unpermuted maximum counts too
+    p = mean(maxNull(:, k) >= t - 512*eps(t), 1);           % the unpermuted maximum counts too
     P(k) = struct('name', con(k).name, 'tfce', t, 'p_fwe', p, 'n_perm', B, ...
         'scheme', opt.scheme, 'max_null', maxNull(:, k));
 end
 end
 
-function s = statistic(c, Ys, KX, pKX, trRV)
+function [s,unbounded] = statistic(c, Ys, KX, pKX, trRV)
 beta = pKX * Ys;
 ResMS = sum((Ys - KX * beta) .^ 2, 1) / trRV;
 if c.T
@@ -117,7 +148,14 @@ if c.T
 else
     s = (sum((c.M * Ys) .^ 2, 1) / c.trMV) ./ ResMS;
 end
-s(~isfinite(s)) = 0;
+exact = ResMS*trRV <= c.tol^2*sum(Ys.^2,1);
+if c.T
+    unbounded = any(exact & (c.w*beta > c.tol*norm(c.w)*vecnorm(beta)));
+else
+    unbounded = any(exact & vecnorm(c.M*Ys)>c.tol*vecnorm(Ys));
+end
+s(exact) = 0;
+if any(~isfinite(s)), error('SeeCAT:stat','Nonfinite permutation statistic.'); end
 end
 
 function [idx, sgn] = draws(n, opt)

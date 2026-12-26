@@ -54,9 +54,15 @@ if ~isempty(missing)
 end
 R = zeros(height(T), numel(cols));
 for j = 1:numel(cols)
-    R(:, j) = double(T.(cols{j}));
+    v = T.(cols{j});
+    if ~isnumeric(v) && ~islogical(v), error('SeeCAT:denoise','Expected numeric confound %s.',cols{j}); end
+    if ~isempty(v) && isnan(v(1)) && ~isempty(regexp(cols{j},'_derivative1(_power2)?$','once'))
+        v(1) = 0; % undefined first difference
+    end
+    bad = find(~isfinite(v),1);
+    if ~isempty(bad), error('SeeCAT:denoise','Nonfinite confound %s at frame %d.',cols{j},bad); end
+    R(:,j) = double(v);
 end
-R(isnan(R)) = 0;
 end
 
 function c = firstN(vars, prefix, n)

@@ -13,6 +13,7 @@ f = fullfile(folder, 'reports', 'qc_exclusions.tsv');
 if ~exist(f, 'file')
     error('SeeCAT:qc', 'No reports/qc_exclusions.tsv in %s; run Preprocessing or fMRIPrep denoising first.', folder);
 end
+seecat.qc.exclusions(folder);
 X = seecat.io.read_tsv(f);
 for c = {'reasons', 'warnings', 'decision', 'note'}
     v = cellstr(string(X.(c{1})));

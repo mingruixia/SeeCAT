@@ -46,7 +46,7 @@ M = X1o * pinv(X1o);
 trMV = rank(X1o);
 ESS = sum((M * Y) .^ 2, 1);
 UF = spm_invFcdf(1 - 0.001, [trMV, trRV]);
-j = ESS / trMV > UF * ResSS / trRV;
+j = ESS / trMV > UF * ResSS / trRV & ResSS > seecat.stat.residual_tol(X,pX)^2*sum(Y.^2,1);
 info.voxels = nnz(j);
 if ~any(j)
     V = eye(n);

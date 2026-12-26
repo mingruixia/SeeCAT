@@ -32,10 +32,14 @@ for d = unit.dropped(:)'
     log('dropped %s', d{1});
 end
 [Y, V] = seecat.io.read_nii(maps.path, 'Class', 'single');
+if numel(V)~=height(maps)
+    error('SeeCAT:harmonize','Select exactly one 3-D volume per participant.');
+end
 hdr = V(1);
 hdr.n = [1 1];
 n = height(maps);
 mask = seecat.harmonize.analysis_mask(cfg.mask, hdr) & all(Y ~= 0 & isfinite(Y), 4);
+if ~any(mask(:)), error('SeeCAT:harmonize','No common finite nonzero voxels.'); end
 Y = reshape(Y, [], n)';
 Y = double(Y(:, mask(:)));
 site = cellstr(string(maps.(cfg.site)));
@@ -98,6 +102,7 @@ switch cfg.method
         opt.mean_only = true;
         H = seecat.harmonize.combat(Y, site, mod, opt);
 end
+if any(~isfinite(single(H)),'all'), error('SeeCAT:harmonize','Nonfinite corrected values.'); end
 after = siteEffect(H, sid, mod);
 log('voxels with a site effect (p < 0.05): %.1f%% before, %.1f%% after', 100 * before, 100 * after);
 
@@ -128,6 +133,9 @@ seecat.io.write_tsv(T, tsv);
 seecat.util.publish_output(tsv, fullfile(out, [unit.id '_maps.tsv']), [], pub);
 report = meta0;
 report.n_maps = n;
+report.n_subjects = numel(unique(maps.sub));
+report.subjects_per_site = accumarray(sid,1);
+report.site_effect_scope = 'Descriptive in-sample comparison';
 report.n_voxels = nnz(mask);
 report.dropped = unit.dropped;
 report.site_effect_before = before;

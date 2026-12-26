@@ -1,4 +1,4 @@
-function B = spline_basis(x, df)
+function [B,encoding] = spline_basis(x, df)
 % SPLINE_BASIS  Natural cubic spline basis of x (no intercept), as R's ns(x, df).
 %   B = seecat.harmonize.spline_basis(age, 3)
 %
@@ -13,6 +13,7 @@ function B = spline_basis(x, df)
 % and scaled to unit SD for numerical stability.
 
 x = double(x(:));
+encoding = struct('Knots',[],'Mean',mean(x),'SD',std(x));
 if df == 1
     B = (x - mean(x)) / std(x);
     return
@@ -30,5 +31,6 @@ B = x;
 for j = 1:K - 2
     B = [B, d(j) - d(K - 1)]; %#ok<AGROW>
 end
+encoding = struct('Knots',k,'Mean',mean(B,1),'SD',std(B,0,1));
 B = (B - mean(B, 1)) ./ std(B, 0, 1);
 end

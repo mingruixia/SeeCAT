@@ -40,8 +40,8 @@ switch opt.method
             u = Inf;
             keep = false(size(stat));
         else
-            u = statFromP(p(k), df, STAT);
             keep = c.p(:) <= p(k);
+            u = min(stat(keep));  % Actual retained height, including extreme tails
         end
     case 'cluster_fwe'
         u = spm_u(opt.cdt_p, df, STAT);
@@ -83,14 +83,6 @@ end
 I.table = clusterTable(c, stat, mask, hdr, lab, S, u, df, STAT);
 I.table.survives = ismember(I.table.cluster, survive);
 I.table.cluster = newLab(I.table.cluster) .* I.table.survives;
-end
-
-function u = statFromP(p, df, STAT)
-if STAT == 'T'
-    u = spm_invTcdf(1 - p, df(2));
-else
-    u = df(2)/df(1) * (1/betaincinv(p,df(2)/2,df(1)/2)-1);
-end
 end
 
 function T = clusterTable(c, stat, mask, hdr, label, S, u, df, STAT)

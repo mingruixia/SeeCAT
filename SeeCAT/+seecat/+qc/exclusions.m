@@ -24,14 +24,19 @@ if ~exist(file, 'file')
 end
 T = seecat.io.read_tsv(file);
 if ~all(ismember({'id', 'exclude'}, T.Properties.VariableNames))
-    return
+    error('SeeCAT:qc','Missing id or exclude in %s.',file);
 end
 x = T.exclude;
 if ~isnumeric(x)
     x = str2double(cellstr(string(x)));
 end
 ids = cellstr(string(T.id));
-ex = unique(cellfun(@key, ids(x == 1), 'UniformOutput', false));
+keys = cellfun(@key,ids,'UniformOutput',false);
+if any(~ismember(x,[0 1])) || any(cellfun(@isempty,regexp(keys,'^sub-[A-Za-z0-9]+(_|$)','once'))) || ...
+        numel(unique(keys))~=numel(keys)
+    error('SeeCAT:qc','Invalid or duplicate QC key or exclude flag (expected 0 or 1) in %s.',file);
+end
+ex = keys(x==1);
 end
 
 function k = key(name)

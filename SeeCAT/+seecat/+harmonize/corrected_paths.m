@@ -9,6 +9,17 @@ if ~isfile(marker) || ~isfile(manifest) || isfolder(fullfile(logs,'locks',key))
 end
 stamp = fileread(marker);
 done = jsondecode(stamp);
+if ~isfield(done,'output_hash')
+    error('SeeCAT:analyze','This older run lacks output fingerprints. Rerun Harmonize to compare.');
+end
+try
+    actual = seecat.util.output_digest(manifest,cfg.output_dir);
+catch
+    error('SeeCAT:analyze','Cannot verify corrected maps. Rerun Harmonize to compare.');
+end
+if ~strcmp(done.output_hash,actual)
+    error('SeeCAT:analyze','Corrected content changed. Run Harmonize again.');
+end
 options = seecat.util.plan_fields(cfg);
 options = rmfield(options,{'n_workers','overwrite','keep_work'});
 % A marker can predate the DeRed fields independently of the other

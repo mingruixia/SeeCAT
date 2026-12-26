@@ -21,7 +21,7 @@ if compare
 else
     cols = unique([{cfg.site}, cfg.covariates(:)', cfg.nonlinear(:)'],'stable');
     [maps,dropped] = seecat.bids.select_maps(cfg.input_dir,seecat.bids.map_selector(cfg), ...
-        cfg.subjects,cfg.participants,cols,cfg.qc_exclusions);
+        cfg.subjects,cfg.participants,cols,cfg.qc_exclusions,{cfg.site});
 end
 n = height(maps);
 if n == 0 || numel(unique(maps.sub)) ~= n
@@ -105,7 +105,7 @@ Y = reshape(vol,[],size(X,1));
 Y = double(Y(mask(:),:)');
 Y = Y - mean(Y,1);
 G = seecat.stat.glm(Y,X,contrast);
-valid = G.ResSS > sum(Y.^2,1) * (max(size(X))*eps)^2;
+valid = G.valid & isfinite(G.con.stat);
 end
 
 function R = summarize(G,valid,mask,hdr,df)

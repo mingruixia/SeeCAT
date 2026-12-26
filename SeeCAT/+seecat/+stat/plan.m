@@ -137,7 +137,13 @@ if isempty(f)
     end
     return
 end
-P = seecat.bids.add_volumes(seecat.io.read_tsv(f), root);   % + gm_ml ... tiv_ml (prep)
+factors = {cfg.factor};
+codes = {};
+if strcmp(cfg.design,'gamlss')
+    factors = cfg.gamlss_factors;
+    codes = cfg.gamlss_missing;
+end
+P = seecat.bids.add_volumes(seecat.bids.read_participants(f,factors,codes), root);   % + gm_ml ... tiv_ml (prep)
 id = strcat('sub-', maps.sub);
 [in, row] = ismember(id, P.participant_id);
 for s = unique(id(~in))'
@@ -155,7 +161,7 @@ ok = true(height(maps), 1);
 for c = used
     v = maps.(c{1});
     if isnumeric(v)
-        bad = isnan(v);
+        bad = ~isfinite(v);
     else
         bad = cellfun(@(x) isempty(x) || strcmp(x, 'n/a'), cellstr(string(v)));
     end
@@ -180,14 +186,51 @@ if ~ismember('path', T.Properties.VariableNames)
     error('SeeCAT:stat', '%s has no "path" column.', cfg.design_tsv);
 end
 d = fileparts(cfg.design_tsv);
-p = cellstr(T.path);
+p = cellstr(string(T.path));
+if ~isempty(cfg.tfce.block_column)
+    block = cfg.tfce.block_column;
+    if ~strcmp(cfg.tfce.scheme,'within') || ~ismember(block,T.Properties.VariableNames) || ismember(block,{'path','sub','level'})
+        error('SeeCAT:stat','Specify a valid block column and the within scheme.');
+    end
+    opts = detectImportOptions(cfg.design_tsv,'FileType','text','Delimiter','\t','VariableNamingRule','preserve');
+    opts = setvartype(opts,block,'char');
+    opts.DataLines = [2 Inf];
+    raw = readtable(cfg.design_tsv,opts);
+    T.(block) = raw.(block);
+    if any(ismember(T.(block),{'','n/a'})), error('SeeCAT:stat','Missing block assignment.'); end
+elseif strcmp(cfg.tfce.scheme,'within')
+    error('SeeCAT:stat','Custom within-block TFCE requires tfce.block_column.');
+end
 rel = ~cellfun(@(x) ~isempty(regexp(x, '^([a-zA-Z]:|/|\\)', 'once')), p);
 p(rel) = fullfile(d, p(rel));
 T.path = p;
 T.sub = cellfun(@(x) regexprep(char(regexp(x, 'sub-[a-zA-Z0-9]+', 'match', 'once')), '^sub-', ''), p, 'UniformOutput', false);
 T.level = repmat({''}, height(T), 1);
-maps = T;
 dropped = {};
+root = cfg.input_dir;
+if isempty(root), root=d; end
+excluded = {};
+if cfg.qc_exclusions, excluded = seecat.qc.exclusions(root); end
+num = varfun(@isnumeric,T,'OutputFormat','uniform');
+ok = all(isfinite(T{:,num}),2);
+keys = cell(height(T),1);
+for i = 1:height(T)
+    [~,keys{i}] = seecat.util.canonical_path(p{i});
+    reason = '';
+    if ~isfile(p{i})
+        reason = 'missing image';
+    elseif ~ok(i)
+        reason = 'missing design value';
+    elseif ismember(seecat.qc.exclusions('key',p{i}),excluded)
+        reason = 'excluded by QC';
+    end
+    if ~isempty(reason)
+        ok(i) = false;
+        dropped{end+1} = sprintf('row %d (%s): %s',i,p{i},reason); %#ok<AGROW>
+    end
+end
+if numel(unique(keys(ok)))~=nnz(ok), error('SeeCAT:stat','Repeated image path in custom design.'); end
+maps = T(ok,:);
 end
 
 function v = ent(f, key)

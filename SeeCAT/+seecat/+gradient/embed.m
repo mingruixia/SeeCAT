@@ -1,4 +1,4 @@
-function [G, lambda] = embed(R, opt)
+function [G, lambda, raw] = embed(R, opt)
 % EMBED  Connectivity gradients of one connectivity matrix (diffusion map embedding).
 %   [G, lambda] = seecat.gradient.embed(R)
 %   [G, lambda] = seecat.gradient.embed(R, struct('n_components', 10, 'sparsity', 0.9, ...
@@ -111,6 +111,7 @@ if any(1-l(2:end) <= 10*eps(cls)) || any(U(:,1)==0)
     error('SeeCAT:gradient','Diffusion coordinates are numerically singular.');
 end
 psi = U ./ U(:, 1);
+raw = l(2:end)';
 lambda = l(2:end) ./ (1 - l(2:end));
 E = psi(:, 2:end) .* lambda';
 if any(~isfinite(E(:))), error('SeeCAT:gradient','Nonfinite diffusion coordinates.'); end

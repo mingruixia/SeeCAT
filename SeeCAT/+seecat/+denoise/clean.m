@@ -28,13 +28,14 @@ if isfield(opt, 'bad') && ~isempty(opt.bad)
 end
 good = ~bad;
 R = double(R);
+if any(~isfinite(R),'all'), error('SeeCAT:denoise','Nonfinite nuisance regressors.'); end
 sd = std(R, 0, 1);
 R = (R(:, sd > 0) - mean(R(:, sd > 0), 1)) ./ sd(sd > 0);   % scale does not change the fit
 fmax = [];
 if ~isempty(opt.band) && opt.band(2) > 0
     fmax = opt.band(2);
 end
-if any(bad)
+if any(bad) && ~isempty(R)
     R = seecat.denoise.interpolate(R, bad, opt.tr, opt.interp, fmax);
 end
 X = [seecat.denoise.poly_trend(T, opt.detrend_order), R];

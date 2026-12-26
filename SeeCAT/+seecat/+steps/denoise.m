@@ -23,7 +23,9 @@ if ~strcmp(opt.censor.mode, 'none')
     outl = vars(~cellfun(@isempty, regexp(vars, '^motion_outlier_\d+$', 'once')));
     bad = false(height(T), 1);
     for k = 1:numel(outl)
-        bad = bad | T.(outl{k}) > 0;
+        flag = T.(outl{k});
+        if ~isnumeric(flag) || any(~ismember(flag,[0 1])), error('SeeCAT:denoise','Invalid outlier flags in %s.',outl{k}); end
+        bad = bad | flag>0;
     end
 end
 
@@ -38,13 +40,23 @@ if size(Y, 4) ~= height(T)
 end
 dim = size(Y);
 nT = dim(4);
-mask = logical(seecat.io.read_nii(ctx.files.mask_brain)) & all(Y ~= 0 & isfinite(Y), 4);
+[brain,M] = seecat.io.read_nii(ctx.files.mask_brain);
+if numel(M)~=1 || ~isequal(M.dim,V(1).dim) || any(~isfinite(M.mat(:))) || ...
+        any(arrayfun(@(v) any(~isfinite(v.mat(:))) || max(abs(v.mat(:)-M.mat(:)))>1e-4,V))
+    error('SeeCAT:denoise','Mask and BOLD grids differ. Align the mask with nearest-neighbour resampling first.');
+end
+good = true(nT,1);
+if ~isempty(bad), good = ~bad; end
+if ~any(good), error('SeeCAT:denoise','No usable frames.'); end
+mask = isfinite(brain) & brain>0 & all(Y(:,:,:,good)~=0 & isfinite(Y(:,:,:,good)),4);
+if ~any(mask(:)), error('SeeCAT:denoise','Empty mask on the usable frames.'); end
+log('coverage based on %d observed frames, mode %s, interpolated frames %d',nnz(good),opt.censor.mode,nnz(~good));
 Y = reshape(Y, [], nT)';
 y = Y(:, mask(:));
 clear Y
 [e, info] = seecat.denoise.clean(y, R, struct('tr', ctx.tr, 'detrend_order', d.detrend_order, ...
     'band', d.band, 'bad', bad, 'interp', opt.censor.interp));
-e = e + mean(y, 1);
+e = e + mean(y(good,:), 1);
 out = zeros(prod(dim(1:3)), nT, 'single');
 out(mask(:), :) = e';
 f = fullfile(ctx.work_dir, 'denoised.nii');

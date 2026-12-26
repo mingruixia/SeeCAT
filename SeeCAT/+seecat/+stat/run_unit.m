@@ -12,7 +12,7 @@ maps = unit.maps;
 for d = unit.dropped(:)'
     log('dropped %s', d{1});
 end
-[Y, V] = seecat.io.read_nii(maps.path, 'Class', 'single');
+[Y, V] = seecat.io.read_nii(maps.path, 'Class', 'double');
 hdr = V(1);
 hdr.n = [1 1];
 n = height(maps);
@@ -21,7 +21,18 @@ if numel(V) ~= n
 end
 mask = analysisMask(cfg.mask, hdr);
 nMask = nnz(mask);
-mask = mask & all(Y ~= 0 & isfinite(Y), 4);
+coverage = struct('ZeroPolicy',cfg.zero_policy,'OutsideMask',numel(mask)-nMask);
+finite = all(isfinite(Y),4);
+coverage.Nonfinite = nnz(mask & ~finite);
+mask = mask & finite;
+coverage.WithZero = nnz(mask & any(Y==0,4));
+if strcmp(cfg.zero_policy,'exclude')
+    mask = mask & all(Y~=0,4);
+elseif strcmp(cfg.mask,'brain')
+    error('SeeCAT:stat','To include valid zeros, specify a coverage mask file or GM mask.');
+end
+coverage.ZeroExcluded = nMask-coverage.Nonfinite-nnz(mask);
+unit.coverage = coverage;
 nData = nnz(mask);
 Y = reshape(Y, [], n)';
 
@@ -29,9 +40,13 @@ Y = reshape(Y, [], n)';
 q = numel(cfg.image_covariates);
 Cs = cell(q, 1);
 for k = 1:q
-    Cs{k} = reshape(seecat.io.read_nii(unit.image_files{k}, 'Ref', hdr, 'Interp', 1), [], n)';
-    mask(:) = mask(:) & all(Cs{k} ~= 0 & isfinite(Cs{k}), 1)';
+    [vol,frames] = seecat.io.read_nii(unit.image_files{k},'Ref',hdr,'Interp',1);
+    if numel(frames)~=n, error('SeeCAT:stat','Each image covariate must be a single 3-D map.'); end
+    Cs{k} = reshape(vol,[],n)';
+    clear vol
+    mask(:) = mask(:) & all(isfinite(Cs{k}) & (Cs{k}~=0 | strcmp(cfg.zero_policy,'include')),1)';
 end
+coverage.ImageCovariateExcluded = nData-nnz(mask);
 imgNote = '';
 if q > 0
     imgNote = sprintf(', %d after the image covariates', nnz(mask));
@@ -45,7 +60,7 @@ Y = double(Y(:, mask(:)));
 log('%d maps, %d voxels in the analysis mask', n, nnz(mask));
 if ~any(mask(:))
     error('SeeCAT:stat', ['The analysis mask is empty: %s gives %d voxels on the maps'' grid ' ...
-        '(%s), %d of them non-zero in every map%s. Check the mask (same space as the maps) ' ...
+        '(%s), %d of them meet the coverage policy%s. Check the mask (same space as the maps) ' ...
         'and the maps.'], maskName(cfg.mask), nMask, mat2str(hdr.dim(1:3)), nData, imgNote);
 end
 
@@ -97,6 +112,7 @@ if q                                         % image covariates: same design ran
         error('SeeCAT:stat', 'The image covariate is constant or collinear with the design in every voxel.');
     end
 end
+coverage.ImageRankExcluded = nData-coverage.ImageCovariateExcluded-nnz(mask);
 opt = struct();
 nonsph = struct('estimated', false);
 if D.reml
@@ -113,6 +129,16 @@ if q
 end
 names = [D.names, arrayfun(@(k) sprintf('imagecov%d', k), 1:q, 'UniformOutput', false)];
 G = seecat.stat.glm(Y, D.X, D.con, opt);
+invalid = false(size(mask));
+if ~all(G.valid)
+    invalid(mask) = ~G.valid;
+    mask(invalid) = false;
+    log('Excluded %d voxel(s) with numerically exact or invalid fits.',nnz(invalid));
+    if ~any(mask(:)), error('SeeCAT:stat','No estimable residual variance in the analysis mask.'); end
+    Y = Y(:,G.valid);
+    if q, opt.Ximg = Ximg(:,G.valid,:); end
+    G = seecat.stat.glm(Y,D.X,D.con,opt);
+end
 S = seecat.stat.smoothness(G, mask, hdr);
 log('df %.2f; FWHM %s mm; resels %.1f', G.erdf, mat2str(round(S.FWHMmm, 2)), S.R(4));
 if cfg.cdt_p > 0.001 && ismember('cluster_fwe', cfg.inference)
@@ -131,13 +157,22 @@ base = struct('DesignColumns', {names}, 'FWHMmm', S.FWHMmm, 'FWHMvoxels', S.FWHM
     'Resels', S.R, 'SearchVoxels', S.nVox, 'NonSphericity', nonsph, 'VIF', D.vif, ...
     'Software', ['SeeCAT ' seecat.version()], 'Sources', {src});
 
-dsg = array2table([D.X, zeros(n, q)], 'VariableNames', matlab.lang.makeValidName(names));
+dsg = array2table(D.X,'VariableNames',matlab.lang.makeValidName(D.names));
+for j = 1:q
+    dsg.(sprintf('imagecov%d_source',j)) = unit.image_files{j}(:);
+end
+if ~isempty(cfg.tfce.block_column) && strcmp(cfg.design,'custom')
+    dsg.exchangeability_block = maps.(cfg.tfce.block_column);
+end
 dsg = [maps(:, {'path', 'sub', 'level'}), dsg];
 tsv = fullfile(unit.work_dir, 'design.tsv');
 seecat.io.write_tsv(dsg, tsv);
 seecat.util.publish_output(tsv, fullfile(out, [cfg.name '_design.tsv']), [], pub);
 put(uint8(mask), [cfg.name '_desc-mask_mask'], struct('Description', 'analysis mask'), 'uint8');
 
+if any(invalid(:))
+    put(uint8(invalid),[cfg.name '_desc-nonestimable_mask'],struct('Description','Numerically exact or invalid residual variance'),'uint8');
+end
 perm = [];
 if ismember('tfce_fwe', cfg.inference)
     perm = permutations(Y, D.X, G.con, mask, opt, cfg, maps, q, log);
@@ -213,6 +248,18 @@ for k = 1:numel(G.con)
     report.contrasts{end+1} = entry;
 end
 report.n_maps = n;
+report.coverage = coverage;
+if strcmp(cfg.design,'custom')
+    report.custom_design = struct('QCExclusions',cfg.qc_exclusions,'Blocks',cfg.tfce.block_column, ...
+        'ErrorModel','Independent rows for GLM. Blocks restrict permutations only.');
+end
+if q
+    report.image_covariates = struct('Sources','imagecovN_source in design.tsv', ...
+        'Transform','Trilinear resampling then voxelwise centering across observations', ...
+        'ValidVoxels',[cfg.name '_desc-mask_mask.nii.gz']);
+end
+if ~isempty(perm), report.permutation_scheme=perm(1).scheme; end
+report.nonestimable_voxels = nnz(invalid);
 report.dropped = unit.dropped;
 report.design = cfg.design;
 report.covariate_coding = D.coding;
@@ -232,7 +279,15 @@ function P = permutations(Y, X, con, mask, opt, cfg, maps, q, log)
 if q
     error('SeeCAT:stat', 'tfce_fwe does not support image covariates; use another correction.');
 end
+blocks = maps.sub;
+if ~strcmp(cfg.design,'custom') && (~strcmp(cfg.tfce.scheme,'auto') || ~isempty(cfg.tfce.block_column))
+    error('SeeCAT:stat','Explicit exchangeability settings are for custom designs only.');
+end
 switch cfg.design
+    case 'custom'
+        scheme = cfg.tfce.scheme;
+        if strcmp(scheme,'auto'), scheme='perm'; end
+        if strcmp(scheme,'within'), blocks=maps.(cfg.tfce.block_column); end
     case 'one_sample'
         scheme = 'flip';
     case {'paired', 'anova1_rm'}
@@ -250,7 +305,7 @@ if ~isequal(cfg.n_workers, 0) && license('test', 'Distrib_Computing_Toolbox')
         end
     end
 end
-po = struct('scheme', scheme, 'blocks', {maps.sub}, 'n_perm', cfg.tfce.n_perm, 'E', cfg.tfce.E, ...
+po = struct('scheme', scheme, 'blocks', {blocks}, 'n_perm', cfg.tfce.n_perm, 'E', cfg.tfce.E, ...
     'H', cfg.tfce.H, 'workers', workers, 'seed', 0);
 if isfield(opt, 'V')
     po.V = opt.V;

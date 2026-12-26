@@ -216,7 +216,7 @@ H.grid = g;
                 cfg.gamlss_nu = {}; cfg.gamlss_tau = {};
             end
         else
-            for key = {'gamlss_family','gamlss_mu','gamlss_sigma','gamlss_nu','gamlss_tau'}
+            for key = {'gamlss_family','gamlss_mu','gamlss_sigma','gamlss_nu','gamlss_tau','gamlss_factors','gamlss_numeric','gamlss_missing'}
                 cfg.(key{1}) = def.(key{1});
             end
         end

@@ -1,9 +1,15 @@
 # Changelog
 
-## 2.1.0 (2026-12-09)
+## 2.1.0 (2026-12-26)
 
 ### Fixed
-- Harmonize can compare maps from older runs that omitted optional DeRed settings while retaining the ICA-DP2 and HERON fields.
+- Harmonize requires one 3-D map per independent participant for map-based methods. Assign separate output labels to overlapping selections. Rerun analyses that lack output checksums before using Compare.
+- Statistics handles tied TFCE scores consistently and excludes non-estimable GLM residuals. Viewer uses the original analysis mask for new corrections.
+- For custom TFCE designs, choose sign flips only for independent symmetric errors, or specify a column for within-block exchanges. Image covariates are recorded by source path.
+- GAMLSS supports explicit factor and numeric columns, missing codes, multi-start fitting and diagnostics for unstable or unbounded fits. To retain valid zeros, select a coverage mask or GM and set `zero_policy` to `include`.
+- BIDS import preserves participant field text. Duplicate participant IDs and malformed QC exclusions are rejected.
+- Denoising checks mask alignment and uses observed frames to establish coverage. Seed FC flags constant seed averages. Gradients report weights relative to retained components.
+- When a rerun encounters a handled error, SeeCAT restores the preceding completed unit.
 - GAMLSS marks constant responses as degenerate even when floating-point rounding leaves a nonzero residual.
 - When several linked datasets have participants tables, select the intended table explicitly. A directly linked table takes precedence over a parent folder.
 - The Statistics map selector handles Suffix filters across multiple images. The Statistics form retains GLM correction settings when switching models.

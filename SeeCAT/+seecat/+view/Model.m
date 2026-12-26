@@ -112,10 +112,16 @@ classdef Model < handle
         end
 
         function setThreshold(m, i, t)
+            previous = m.layers(i).threshold;
             for f = fieldnames(t)'
                 m.layers(i).threshold.(f{1}) = t.(f{1});
             end
-            m.refresh(i);
+            try
+                m.refresh(i);
+            catch err
+                m.layers(i).threshold = previous;
+                rethrow(err);
+            end
         end
 
         function setFrame(m, i, k)
@@ -136,6 +142,9 @@ classdef Model < handle
             t = L.threshold;
             s = L.stat;
             mask = y ~= 0 & isfinite(y);
+            if ~strcmp(t.correction,'none')
+                mask = familyMask(L,y);
+            end
             keep = false(size(y));
             R = struct('height', [], 'extent', t.k, 'tables', {{}});
             signs = {};
@@ -434,7 +443,7 @@ end
 function s = statInfo(file, hdr, y)
 % Statistic type, df and smoothness from the JSON sidecar (SeeCAT stat) or
 % the 1.0 header string; empty type for maps without a statistic
-s = struct('type', '', 'df', [], 'S', struct());
+s = struct('type', '', 'df', [], 'S', struct(),'original',false);
 j = regexprep(file, '\.nii(\.gz)?$', '.json');
 if exist(j, 'file')
     J = jsondecode(fileread(j));
@@ -442,7 +451,8 @@ if exist(j, 'file')
         s.type = J.Statistic;
         s.df = J.DegreesOfFreedom(:)';
         if s.type == 'T', s.df = [1 s.df(end)]; end
-        if isfield(J, 'Resels') && isfield(J, 'FWHMvoxels')
+        if isfield(J, 'Resels') && isfield(J, 'FWHMvoxels') && isfield(J,'SearchVoxels')
+            s.original = ~isfield(J,'Inference');
             s.S = struct('R', J.Resels(:)', 'FWHM', J.FWHMvoxels(:)', ...
                 'V2R', 1 / prod(J.FWHMvoxels), 'nVox', J.SearchVoxels);
         end
@@ -570,4 +580,20 @@ for side = 1:2
         rgb(:, :, ch) = x;
     end
 end
+end
+
+function mask = familyMask(L,y)
+stem = regexp(L.file,'^(.*)_contrast-[a-zA-Z0-9]+_stat-[tf]_statmap\.nii(\.gz)?$','tokens','once');
+if isempty(stem) || isempty(L.stat.type) || ~L.stat.original || ~isfield(L.stat.S,'nVox')
+    error('SeeCAT:view','Re-correction requires an unthresholded SeeCAT statistic with original search metadata.');
+end
+file = [stem{1} '_desc-mask_mask.nii'];
+if ~isfile(file), file = [file '.gz']; end
+if ~isfile(file), error('SeeCAT:view','Missing original analysis mask.'); end
+[A,V] = seecat.io.read_nii(file);
+if numel(V)~=1 || ~isequal(size(A),size(y)) || max(abs(V.mat(:)-L.hdr.mat(:)))>1e-4 || ...
+        ~all(ismember(A(:),[0 1])) || nnz(A)~=L.stat.S.nVox || any(~isfinite(y(A==1))) || any(y(A==0)~=0 & isfinite(y(A==0)))
+    error('SeeCAT:view','Invalid original mask, grid or SearchVoxels count.');
+end
+mask = logical(A);
 end

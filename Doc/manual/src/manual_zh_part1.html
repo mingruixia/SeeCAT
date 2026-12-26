@@ -111,7 +111,7 @@ seecat.run('my_prep.json');                  % 运行从窗口保存的配置</c
 <p>每个流程把工作分成若干<b>单元</b>：Preprocessing、fMRIPrep denoising、Seed FC 和 Degree 中一个 BOLD run 是一个单元；组水平的步骤（Gradients、Harmonize、Statistics）是一个单元。单元完成时，SeeCAT 记录它的设置。再次运行时：</p>
 <ul>
 <li>设置相同、已经完成的单元会跳过（勾选 Overwrite 则重新计算）；</li>
-<li>设置有变化的单元会删除之前写出的文件后重新计算；</li>
+<li>设置变化时暂存上次成功的单元文件。若重算报错且程序能正常处理，会恢复这些文件。</li>
 <li>失败的单元从中断的步骤继续，使用其工作文件夹中的中间结果；</li>
 <li>失败单元的不完整输出不会留在 derivatives 中。</li>
 </ul>

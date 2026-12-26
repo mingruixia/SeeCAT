@@ -1,4 +1,4 @@
-function [maps, dropped, root] = select_maps(input_dir, selector, subjects, participants, columns, qcExclusions)
+function [maps, dropped, root] = select_maps(input_dir, selector, subjects, participants, columns, qcExclusions, factors)
 % SELECT_MAPS  Per-subject maps chosen by entities, with participants.tsv columns.
 %   [maps, dropped, root] = seecat.bids.select_maps(input_dir, struct('desc', 'PCC', 'stat', 'z'), ...
 %       {}, '', {'site', 'age'})
@@ -39,6 +39,7 @@ columns = columns(~cellfun(@isempty, columns));
 if isempty(columns)
     return
 end
+if nargin<7, factors={'site'}; end
 f = participants;
 if isempty(f)
     f = seecat.bids.participants_file(root);
@@ -46,7 +47,7 @@ end
 if isempty(f) || ~exist(f, 'file')
     error('SeeCAT:bids', 'participants.tsv not found; set "participants".');
 end
-P = seecat.bids.add_volumes(seecat.io.read_tsv(f), root);
+P = seecat.bids.add_volumes(seecat.bids.read_participants(f,factors), root);
 [in, row] = ismember(strcat('sub-', maps.sub), P.participant_id);
 for s = unique(maps.sub(~in))'
     dropped{end+1} = sprintf('sub-%s: not in participants.tsv', s{1}); %#ok<AGROW>
@@ -61,7 +62,7 @@ for c = columns(:)'
     v = P.(c{1})(row);
     maps.(c{1}) = v;
     if isnumeric(v)
-        bad = isnan(v);
+        bad = ~isfinite(v);
     else
         bad = cellfun(@(x) isempty(x) || strcmp(x, 'n/a'), cellstr(string(v)));
     end

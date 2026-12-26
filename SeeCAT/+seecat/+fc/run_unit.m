@@ -39,10 +39,13 @@ for s = 1:nS
         defs{s} = struct('Name', sd.name, 'CenterMM', sd.center(:)', 'RadiusMM', sd.radius);
     end
 end
-[r, z, empty] = seecat.conn.seed_fc(S.Y, seeds);
+[r, z, empty, degenerate] = seecat.conn.seed_fc(S.Y, seeds);
 r = r(:, S.in);
 z = z(:, S.in);
 idx = S.index(S.in);
+for s = find(degenerate)
+    log('seed %s has a constant mean series. Its within-mask correlations are undefined.',cfg.seeds(s).name);
+end
 for s = find(empty)
     log('seed %s has no voxel with signal in this run; its maps are 0', cfg.seeds(s).name);
 end
@@ -60,13 +63,15 @@ for s = 1:nS
         seecat.io.write_nii(vol, S.hdr, f);
         meta = struct('Seed', defs{s}, 'Statistic', stats{q, 1}, 'Sources', {{src}}, ...
             'Mask', mask, 'MaskMode', seecat.conn.mask_mode(cfg), 'GroupMask', seecat.conn.group_mask_uri(unit, cfg), 'FramesUsed', S.n_kept, 'FramesTotal', S.n_frames, 'Software', ['SeeCAT ' seecat.version()]);
+        meta.EmptySeed = empty(s);
+        meta.DegenerateMean = degenerate(s);
         rel = seecat.bids.deriv_name(unit.bold, 'desc', cfg.seeds(s).name, 'stat', stats{q, 1}, ...
             'suffix', 'connectivity', 'ext', '.nii.gz');
         seecat.util.publish_output(f, rel, meta, opt);
     end
 end
 log('fc: %d seed(s), %d of %d frames', nS, S.n_kept, S.n_frames);
-result = struct('n_kept', S.n_kept, 'empty_seeds', nnz(empty));
+result = struct('n_kept', S.n_kept, 'empty_seeds', nnz(empty),'degenerate_seeds',nnz(degenerate));
 end
 
 function [vol, cols] = seedVolume(seeds, hdr, index)

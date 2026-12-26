@@ -56,7 +56,9 @@ if ~hasImg
     [trRV, trRVRV] = traces(KX, pKX, Vw, moments, rank(KX));
     G = struct('beta', beta, 'res', res, 'ResSS', sum(res .^ 2, 1), ...
         'trRV', trRV, 'trRVRV', trRVRV, 'erdf', trRV ^ 2 / trRVRV);
+    G.valid = estimableResiduals(KX,pKX,KWY,G.ResSS,trRV,trRVRV);
     ResMS = G.ResSS / trRV;
+    ResMS(~G.valid) = NaN;
     for k = 1:numel(con)
         c = con(k);
         [stat,effect,df1] = contrast(c,KX,pKX,beta,KWY,ResMS,Vw);
@@ -81,6 +83,7 @@ df1 = zeros(numel(con), nVox);
 erdfV = zeros(1, nVox);
 trRVv = zeros(1, nVox);
 trRVRVv = zeros(1, nVox);
+valid = false(1,nVox);
 for v = 1:nVox
     Xv = [X, reshape(opt.Ximg(:, v, :), n, q)];
     KX = W * Xv;
@@ -102,13 +105,16 @@ for v = 1:nVox
     trRVv(v) = trRV;
     trRVRVv(v) = trRVRV;
     erdfV(v) = erdf;
-    ResMS = sum(r .^ 2) / trRV;
+    rss = sum(r.^2);
+    valid(v) = estimableResiduals(KX,pKX,KWY,rss,trRV,trRVRV);
+    ResMS = rss / trRV;
+    if ~valid(v), ResMS = NaN; end
     for k = 1:numel(con)
         [stat(k,v),effect(k,v),df1(k,v)] = contrast(con(k), KX, pKX, b, KWY, ResMS, Vw);
     end
 end
 G = struct('beta', beta, 'res', res, 'ResSS', sum(res .^ 2, 1), ...
-    'trRV', min(trRVv), 'trRVRV', min(trRVRVv), 'erdf', min(erdfV), 'erdf_voxel', erdfV);
+    'trRV', min(trRVv), 'trRVRV', min(trRVRVv), 'erdf', min(erdfV), 'erdf_voxel', erdfV, 'valid',valid);
 for k = 1:numel(con)
     c = con(k);
     G.con(k) = finish(c.name, c.type, c.weights, [max(df1(k, :)) G.erdf], stat(k, :), effect(k, :), ...
@@ -128,7 +134,9 @@ end
 if strcmpi(def.type, 't')
     Bcov = pKX * Vw * pKX';
     eff = w * beta;
-    stat = eff ./ sqrt(ResMS * (w * Bcov * w'));
+    denom = w * Bcov * w';
+    if ~(denom>0), error('SeeCAT:stat','Invalid T contrast variance.'); end
+    stat = eff ./ sqrt(ResMS * denom);
     df1 = 1;
 else
     % Extra sum of squares of the contrast's subspace of the design
@@ -139,6 +147,7 @@ else
     ESS = sum((U' * KWY) .^ 2, 1);
     C = U' * Vw * U;
     trMV = trace(C);
+    if ~(trMV>0), error('SeeCAT:stat','Invalid F contrast rank.'); end
     trMVMV = trace(C * C);
     stat = (ESS / trMV) ./ ResMS;
     eff = nan(1, size(beta, 2));
@@ -148,7 +157,8 @@ end
 
 function c = finish(name, type, w, df, stat, eff, dfVox)
 % DFVOX (optional): 2 x nVox df of each voxel for its p value; DF is reported
-stat(~isfinite(stat)) = 0;
+bad = ~isfinite(stat);
+stat(bad) = 0;
 if nargin < 7
     dfVox = repmat(df(:), 1, numel(stat));
 end
@@ -163,11 +173,15 @@ else
 end
 p = max(p, realmin);
 z = -spm_invNcdf(p);
+stat(bad) = NaN; p(bad) = NaN; z(bad) = NaN;
 c = struct('name', name, 'type', lower(type), 'weights', w, 'df', df, ...
     'stat', stat, 'effect', eff, 'p', p, 'z', z);
 end
 
 function [trRV, trRVRV] = traces(KX, pKX, Vw, moments, designRank)
+if designRank>=size(KX,1)
+    error('SeeCAT:stat','No residual degrees of freedom.');
+end
 if ~isfield(moments,'V2')
     trRV = size(KX,1) - designRank;
     trRVRV = trRV;
@@ -176,4 +190,11 @@ end
 B = pKX * Vw * KX;
 trRV = moments.trV - trace(B);
 trRVRV = moments.trV2 - 2 * trace(pKX * moments.V2 * KX) + trace(B * B);
+end
+
+function ok = estimableResiduals(X,P,Y,rss,tr1,tr2)
+if ~(tr1>0 && tr2>0 && isfinite(tr1^2/tr2))
+    error('SeeCAT:stat','Invalid effective residual degrees of freedom.');
+end
+ok = isfinite(rss) & rss > seecat.stat.residual_tol(X,P)^2 * sum(Y.^2,1);
 end

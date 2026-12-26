@@ -16,14 +16,13 @@ the `FunImgARW…` folder layout of 1.x.
 | 1.0 beta | working copy of March 2024 |
 | 2.0 rewrite | started 30 October 2026 |
 | 2.0.0 | released 6 November 2026 |
-| 2.1.0 | released 9 December 2026 |
+| 2.1.0 | released 26 December 2026 |
 
 ## Requirements
 
-- MATLAB. SeeCAT is developed and tested on R2025a; older releases are not
-  tested (SeeCAT runs on them and notes it once). No other MathWorks toolbox
-  is needed; the Parallel Computing Toolbox is optional, for running
-  subjects in parallel.
+- MATLAB R2025a is the development environment. SeeCAT displays a notice
+  on older releases. Parallel Computing Toolbox is optional for parallel
+  processing.
 - SPM25, or SPM12 r7771 or later.
 - Optional harmonisation models: DeRed uses a dedicated Python environment. HERON uses the authors’ Python code, compatible PyTorch environment and trained checkpoint.
 - Optional: BrainNet Viewer 2.0, for surface and network figures.
@@ -89,6 +88,10 @@ seecat.viewer('group/.../..._stat-t_statmap.nii.gz')
 
 For GAMLSS, choose **Statistics → Design → gamlss**, select one map per participant and set the predictors for each distribution parameter. Start with `normal` and inspect the fit-status map before interpreting coefficients. See [Statistics](Doc/manual/en/index.html#s6-10) or [统计分析](Doc/manual/zh/index.html#s6-10).
 
+Use **Factors** for numeric category codes and **Missing codes** for additional missing values such as `-999`. To keep valid zeros, supply a coverage or grey-matter mask and set **Zero values** to `include`. Open the original T or F map with its matching JSON and analysis mask to apply a new correction in Viewer.
+
+In **Harmonize**, choose one registered 3-D map per participant for map-based methods. Use different output labels for overlapping selections. Rerun older analyses without output checksums before comparing corrected maps. Use a fresh installation folder if you downloaded an earlier 2.1.0 package.
+
 For step-by-step input preparation, model choices, and output formats, see the Harmonize section in the [English manual](Doc/manual/en/index.html#s6-9) or [中文手册](Doc/manual/zh/index.html#s6-9).
 
 Import to BIDS: `seecat.bids.from_dicom(dicom_dir, bids_dir)` converts DICOM
@@ -112,16 +115,6 @@ The user manual, in English and Chinese, is in `Doc/manual`: open
 `Doc/manual/index.html`, or the PDFs `SeeCAT_Manual_EN.pdf` and
 `SeeCAT_Manual_ZH.pdf` in the release. The window's Manual button opens it.
 It covers every module and option and works through a three-site example.
-
-## Tests
-
-```matlab
-results = runtests('tests/unit');
-```
-
-For CI or a fresh installation set the `SEECAT_SPM` environment variable to the SPM directory containing `spm.m` before starting MATLAB.
-See `tests/README.md` for the public test data. The tests and their data
-are in the source repository only; the release zip does not include them.
 
 ## Licence
 
