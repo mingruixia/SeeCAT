@@ -19,7 +19,10 @@ if numel(X)==2 && widths(2)==1
         cols = first:min(first+2047,size(Y,2));
         b = X{1}\Y(:,cols);
         rms = sqrt(mean((Y(:,cols)-X{1}*b).^2,1));
-        ok = rms > sqrt(eps)*std(Y(:,cols),1,1) & std(Y(:,cols),1,1)>0;
+        % A rounded mean can give identical floating-point values a nonzero SD.
+        values = Y(:,cols);
+        varies = any(values ~= values(1,:),1);
+        ok = varies & rms > sqrt(eps)*std(values,1,1);
         status(cols) = 2;
         status(cols(ok)) = 1;
         beta(:,cols(ok)) = [b(:,ok);log(rms(ok))];
@@ -54,7 +57,7 @@ status = uint8(3);
 n = numel(y);
 center = mean(y);
 scale = std(y,1);
-if scale==0
+if scale==0 || all(y==y(1))
     status = uint8(2);
     return
 end

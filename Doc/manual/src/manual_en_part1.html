@@ -1,4 +1,4 @@
-<p class="lead">SeeCAT is a MATLAB toolbox for brain functional connectivity analysis of resting-state functional MRI. It takes a study from DICOM files or a BIDS dataset through preprocessing, quality control, connectivity measures and multi-site harmonisation to group statistics and figures, in one window or from scripts. This manual describes version 2.0: what each part does, how it does it, every option, the files it reads and writes, and worked examples on real data.</p>
+<p class="lead">SeeCAT is a MATLAB toolbox for brain functional connectivity analysis of resting-state functional MRI. It takes a study from DICOM files or a BIDS dataset through preprocessing, quality control, connectivity measures and multi-site harmonisation to group statistics and figures, in one window or from scripts. This manual covers version 2.1.0, including what each part does, how it does it, every option, the files it reads and writes, and worked examples on real data.</p>
 
 <h2>Introduction</h2>
 
@@ -13,15 +13,17 @@
 <li><b>Seed FC</b>: seed-based functional connectivity from spheres or masks.</li>
 <li><b>Degree</b>: voxel-wise degree centrality and strength.</li>
 <li><b>Gradients</b>: connectivity gradients by diffusion map embedding, aligned across runs.</li>
-<li><b>Harmonize</b>: removes site and scanner effects from per-subject maps with ComBat and related models.</li>
-<li><b>Statistics</b>: group GLM (one- and two-sample t tests, paired tests, one-way and repeated-measures ANOVA, regression, custom designs) with covariates, random field theory and FDR correction as in SPM, or TFCE with permutations.</li>
+<li><b>Harmonize</b>: analyses site differences and adjusts maps with ComBat, related models or ICA-DP/ICA-DP2. DeRed and HERON support structural images.</li>
+<li><b>Statistics</b>: group GLM (one- and two-sample t tests, paired tests, one-way and repeated-measures ANOVA, regression, custom designs) with covariates, random field theory and FDR correction as in SPM, or TFCE with permutations. Voxelwise GAMLSS fits distribution parameters using separate predictors.</li>
 <li><b>Viewer</b>: slices, thresholds, cluster tables with atlas labels, mosaics, time series and surfaces.</li>
 </ul>
 <p>Everything the window does is a configuration (a MATLAB struct, saved as JSON) passed to <code>seecat.run</code>, so every analysis can be repeated from a script.</p>
 
-<h3>What is new in 2.0</h3>
+<h3>What is new in 2.1</h3>
+<p>Preview DICOM and NIfTI names before import. Choose a shared mask for connectivity maps. Compare site effects in <a href="#s6-9">Harmonize</a> and fit location, scale and optional shape terms in <a href="#s6-10">Statistics</a>.</p>
+<h4>Changes introduced in 2.0</h4>
 <ul>
-<li>A rewrite: SeeCAT needs only SPM, and works on BIDS data instead of the <code>FunImgARW…</code> folder layout of 1.x.</li>
+<li>The core pipelines use SPM and work on BIDS data instead of the <code>FunImgARW…</code> folder layout of 1.x.</li>
 <li>Inputs are BIDS datasets and outputs follow BIDS-derivatives naming, so results can be read by other tools and other tools' results (fMRIPrep) can be read by SeeCAT.</li>
 <li>New: DICOM conversion, fMRIPrep input, MRIQC-style quality metrics, quality-control exclusions, connectivity gradients, multi-site harmonisation, TFCE, VBM maps, parallel processing that sizes itself to the computer's memory, and a new viewer.</li>
 <li>Steps resume after an interruption, and finished work with unchanged settings is skipped.</li>
@@ -38,6 +40,7 @@
 <tr><td>MATLAB</td><td>developed and tested on R2025a</td><td>Windows, macOS or Linux. Older releases are not tested; SeeCAT runs on them and notes this once in the Command Window. No other MathWorks toolbox is required.</td></tr>
 <tr><td>SPM</td><td>SPM25, or SPM12 r7771 or later</td><td>On the MATLAB path. Used for slice timing, realignment, coregistration, segmentation, normalisation, smoothing and random field theory.</td></tr>
 <tr><td>Parallel Computing Toolbox</td><td>optional</td><td>Processes runs at the same time; without it SeeCAT runs them one after another.</td></tr>
+<tr><td>Python</td><td>DeRed and HERON only</td><td>Use a separate environment for each method. HERON also needs external code and weights. See <a href="#s6-9">Harmonize</a>.</td></tr>
 <tr><td>BrainNet Viewer 2.0</td><td>optional</td><td>Surface figures from the viewer.</td></tr>
 <tr><td>dcm2niix</td><td>bundled</td><td>Windows, macOS and Linux builds are in the release.</td></tr>
 <tr><td>Memory</td><td>8 GB or more</td><td>Degree and Gradients at fine resolution need more; see <a href="#s10">Performance</a>.</td></tr>
@@ -45,19 +48,19 @@
 
 <h3>Install</h3>
 <ol>
-<li>Download <code>SeeCAT-2.0.0.zip</code> from GitHub or NITRC and unzip it.</li>
+<li>Download <code>SeeCAT-2.1.0.zip</code> from GitHub Releases and unzip it.</li>
 <li>In MATLAB:
 <pre><code>addpath('path/to/spm');
-addpath('path/to/SeeCAT-2.0.0/SeeCAT');
+addpath('path/to/SeeCAT-2.1.0/SeeCAT');
 savepath   % optional: keep the paths for later sessions</code></pre></li>
 <li>Open the main window:
 <pre><code>SeeCAT</code></pre></li>
 </ol>
-<div class="note"><b>macOS.</b> If dcm2niix is blocked the first time, allow it in System Settings → Privacy &amp; Security, or run <code>xattr -dr com.apple.quarantine SeeCAT-2.0.0/external</code>.</div>
+<div class="note"><b>macOS.</b> If dcm2niix is blocked the first time, allow it in System Settings → Privacy &amp; Security, or run <code>xattr -dr com.apple.quarantine SeeCAT-2.1.0/external</code>.</div>
 <div class="note"><b>Linux.</b> The bundled dcm2niix needs glibc 2.29 or later (Ubuntu 20.04+, Debian 11+, RHEL/Rocky 9+). On older systems install dcm2niix (e.g. <code>pip install dcm2niix</code>) and put it on the PATH or set the environment variable <code>SEECAT_DCM2NIIX</code> to its path.</div>
 
 <h3>What is in the release</h3>
-<pre><code>SeeCAT-2.0.0/
+<pre><code>SeeCAT-2.1.0/
   SeeCAT/              the toolbox: add this folder to the path
     SeeCAT.m           opens the main window
     +seecat/           all functions (seecat.config, seecat.run, seecat.viewer, ...)

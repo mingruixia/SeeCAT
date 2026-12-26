@@ -35,31 +35,31 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAN = os.path.dirname(HERE)
 P = json.load(open(os.path.join(HERE, 'params.json'), encoding='utf-8'))
 ZH = json.load(open(os.path.join(HERE, 'params_zh.json'), encoding='utf-8'))
-VERSION = '2.0'
+VERSION = '2.1.0'
 
 COVER = {
     'en': dict(kind='User Manual', subtitle='Brain Functional Connectivity Analysis Toolbox',
                blurb='Resting-state fMRI from DICOM or BIDS to group statistics: preprocessing, quality control, '
                      'seed connectivity, degree, gradients, multi-site harmonisation and statistics.',
-               version='Version 2.0 \u00b7 November 2026', who='Mingrui Xia',
+               version='Version 2.1.0 \u00b7 December 2026', who='Mingrui Xia',
                aff='National Key Laboratory of Cognitive Neuroscience and Learning<br>'
                    'Beijing Key Laboratory of Brain Imaging and Connectomics<br>'
                    'IDG/McGovern Institute for Brain Research<br>Beijing Normal University, Beijing, China',
-               about='About this manual', runhead='SeeCAT 2.0 \u00b7 User Manual'),
+               about='About this manual', runhead='SeeCAT 2.1.0 \u00b7 User Manual'),
     'zh': dict(kind='使用手册', subtitle='脑功能连接分析工具箱',
                blurb='静息态功能磁共振从 DICOM 或 BIDS 数据到组水平统计的完整流程：预处理、质量控制、种子点连接、'
                      '度中心性、连接梯度、多中心校正与统计分析。',
-               version='版本 2.0 \u00b7 2026 年 11 月', who='夏明睿',
+               version='版本 2.1.0 \u00b7 2026 年 12 月', who='夏明睿',
                aff='认知神经科学与学习国家重点实验室<br>脑成像与连接组学北京市重点实验室<br>'
                    '北京师范大学 IDG/麦戈文脑科学研究院<br>北京师范大学，中国北京',
-               about='关于本手册', runhead='SeeCAT 2.0 \u00b7 使用手册'),
+               about='关于本手册', runhead='SeeCAT 2.1.0 \u00b7 使用手册'),
 }
 
 UI = {
-    'en': dict(title='SeeCAT 2.0 User Manual', contents='Contents', option='Option (window)', field='Batch field',
+    'en': dict(title='SeeCAT 2.1.0 User Manual', contents='Contents', option='Option (window)', field='Batch field',
                default='Default', meaning='Meaning and advice', adv='advanced', empty='(empty)', fig='Figure',
                other='中文版', other_href='../zh/index.html', lang='en'),
-    'zh': dict(title='SeeCAT 2.0 使用手册', contents='目录', option='选项（界面）', field='批处理字段',
+    'zh': dict(title='SeeCAT 2.1.0 使用手册', contents='目录', option='选项（界面）', field='批处理字段',
                default='默认值', meaning='含义与设置建议', adv='高级', empty='（空）', fig='图',
                other='English', other_href='../en/index.html', lang='zh-CN'),
 }
@@ -316,6 +316,6 @@ if __name__ == '__main__':
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<style>body{font:16px system-ui,sans-serif;max-width:560px;margin:15vh auto;padding:0 16px;color:#1d2433}'
         'a{display:block;margin:12px 0;font-size:20px}@media (prefers-color-scheme:dark){body{background:#14171f;color:#e4e7ee}a{color:#8fb0ff}}</style>'
-        '</head><body><h1>SeeCAT 2.0</h1><a href="en/index.html">User Manual (English)</a>'
+        '</head><body><h1>SeeCAT 2.1.0</h1><a href="en/index.html">User Manual (English)</a>'
         '<a href="zh/index.html">使用手册（中文）</a><p>PDF: <a href="SeeCAT_Manual_EN.pdf" style="display:inline;font-size:16px">English</a> · '
         '<a href="SeeCAT_Manual_ZH.pdf" style="display:inline;font-size:16px">中文</a></p></body></html>')

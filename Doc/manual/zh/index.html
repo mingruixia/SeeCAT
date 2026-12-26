@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SeeCAT 2.0 使用手册</title>
+<title>SeeCAT 2.1.0 使用手册</title>
 <style>
 :root{--bg:#ffffff;--fg:#1d2433;--mute:#5d6678;--line:#dde1e8;--soft:#f4f6fa;--accent:#3157d5;--code:#f1f3f8;--note:#eef3ff;--warn:#fff4dc}
 @media (prefers-color-scheme:dark){:root{--bg:#14171f;--fg:#e4e7ee;--mute:#9aa3b5;--line:#2f3542;--soft:#1b1f29;--accent:#8fb0ff;--code:#202634;--note:#1d2640;--warn:#3a321c}}
@@ -80,13 +80,13 @@ figcaption{color:var(--mute);font-size:14px;margin-top:6px}
 </head>
 <body>
 <nav class="toc">
-<div class="brand">SeeCAT 2.0</div>
+<div class="brand">SeeCAT 2.1.0</div>
 <div class="lang"><a href="../en/index.html">English</a></div>
 <div class="toch">目录</div>
 <ol>
 <li class="l2"><a href="#s1">1 简介</a></li>
 <li class="l3"><a href="#s1-1">1.1 SeeCAT 能做什么</a></li>
-<li class="l3"><a href="#s1-2">1.2 2.0 版的变化</a></li>
+<li class="l3"><a href="#s1-2">1.2 2.1 版的变化</a></li>
 <li class="l3"><a href="#s1-3">1.3 许可与引用</a></li>
 <li class="l2"><a href="#s2">2 安装与启动</a></li>
 <li class="l3"><a href="#s2-1">2.1 运行环境</a></li>
@@ -148,11 +148,11 @@ figcaption{color:var(--mute);font-size:14px;margin-top:6px}
 </ol>
 </nav>
 <main>
-<h1 class="title">SeeCAT 2.0 使用手册</h1>
+<h1 class="title">SeeCAT 2.1.0 使用手册</h1>
 <div class="printtoc"><p class="toch">目录</p><ol>
 <li class="l2"><a href="#s1">1 简介</a></li>
 <li class="l3"><a href="#s1-1">1.1 SeeCAT 能做什么</a></li>
-<li class="l3"><a href="#s1-2">1.2 2.0 版的变化</a></li>
+<li class="l3"><a href="#s1-2">1.2 2.1 版的变化</a></li>
 <li class="l3"><a href="#s1-3">1.3 许可与引用</a></li>
 <li class="l2"><a href="#s2">2 安装与启动</a></li>
 <li class="l3"><a href="#s2-1">2.1 运行环境</a></li>
@@ -212,7 +212,7 @@ figcaption{color:var(--mute);font-size:14px;margin-top:6px}
 <li class="l3"><a href="#s12-1">12.1 选项索引</a></li>
 <li class="l3"><a href="#s12-2">12.2 从 SeeCAT 1.x 迁移</a></li>
 </ol></div>
-<p class="lead">SeeCAT 是用于静息态功能磁共振脑功能连接分析的 MATLAB 工具箱。它把一项研究从 DICOM 文件或 BIDS 数据集出发，经过预处理、质量控制、连接指标计算、多中心校正，一直做到组统计和结果展示；既可以在一个窗口里操作，也可以用脚本运行。本手册介绍 2.0 版：每个部分做什么、怎么做、每个选项的含义、读写哪些文件，并在真实数据上给出完整实例。</p>
+<p class="lead">SeeCAT 是用于静息态功能磁共振脑功能连接分析的 MATLAB 工具箱。它把一项研究从 DICOM 文件或 BIDS 数据集出发，经过预处理、质量控制、连接指标计算、多中心校正，一直做到组统计和结果展示；既可以在一个窗口里操作，也可以用脚本运行。本手册介绍 2.1.0 版：每个部分做什么、怎么做、每个选项的含义、读写哪些文件，并在真实数据上给出完整实例。</p>
 
 <h2 id="s1"><span class="num">1</span> 简介</h2>
 
@@ -227,13 +227,15 @@ figcaption{color:var(--mute);font-size:14px;margin-top:6px}
 <li><b>Seed FC</b>：基于球形或 mask 种子点的功能连接。</li>
 <li><b>Degree</b>：体素水平的度中心性和强度。</li>
 <li><b>Gradients</b>：用扩散映射嵌入计算连接梯度，并在各 run 之间对齐。</li>
-<li><b>Harmonize</b>：用 ComBat 及相关模型去除被试图中的中心和扫描仪效应。</li>
-<li><b>Statistics</b>：组水平一般线性模型（单样本和两样本 t 检验、配对检验、单因素和重复测量方差分析、回归、自定义设计），可加协变量；多重比较校正可用与 SPM 相同的随机场理论和 FDR，也可用基于置换检验的 TFCE。</li>
+<li><b>Harmonize</b>：分析中心间差异，用 ComBat 系列模型、ICA-DP 或 ICA-DP2 等校正被试图，也可用 DeRed 或 HERON 处理结构像。</li>
+<li><b>Statistics</b>：组水平一般线性模型（单样本和两样本 t 检验、配对检验、单因素和重复测量方差分析、回归、自定义设计），可加协变量；多重比较校正可用与 SPM 相同的随机场理论和 FDR，也可用基于置换检验的 TFCE。逐体素 GAMLSS 可为不同分布参数分别指定预测变量。</li>
 <li><b>Viewer</b>：切片显示、阈值、带图谱标签的团块表、拼图、时间序列和皮层表面显示。</li>
 </ul>
 <p>窗口中的每个操作最终都是一个配置（MATLAB 结构体，可保存为 JSON），交给 <code>seecat.run</code> 运行，因此每个分析都可以用脚本重复。</p>
 
-<h3 id="s1-2"><span class="num">1.2</span> 2.0 版的变化</h3>
+<h3 id="s1-2"><span class="num">1.2</span> 2.1 版的变化</h3>
+<p>导入前可预览 DICOM 和 NIfTI 的命名，计算连接图时可选择组掩膜。在 <a href="#s6-9">Harmonize</a> 中比较校正前后的中心效应，在 <a href="#s6-10">Statistics</a> 中拟合位置、尺度和可选的形状参数。</p>
+<h4>2.0 版引入的变化</h4>
 <ul>
 <li>全部重写：只依赖 SPM，使用 BIDS 数据，不再使用 1.x 的 <code>FunImgARW…</code> 目录结构。</li>
 <li>输入是 BIDS 数据集，输出采用 BIDS-derivatives 命名，结果可被其他工具读取，其他工具（如 fMRIPrep）的结果也能被 SeeCAT 读取。</li>
@@ -251,6 +253,7 @@ figcaption{color:var(--mute);font-size:14px;margin-top:6px}
 <tr><td>MATLAB</td><td>在 R2025a 上开发和测试</td><td>Windows、macOS 或 Linux。未在更早版本上测试；SeeCAT 仍可在旧版本上运行，并会在命令行窗口提示一次。不需要其他 MathWorks 工具箱。</td></tr>
 <tr><td>SPM</td><td>SPM25，或 SPM12 r7771 及以上</td><td>需在 MATLAB 路径中。用于层间时间校正、头动校正、配准、分割、标准化、平滑和随机场理论。</td></tr>
 <tr><td>Parallel Computing Toolbox</td><td>可选</td><td>同时处理多个 run；没有时逐个处理。</td></tr>
+<tr><td>Python</td><td>仅 DeRed 和 HERON 需要</td><td>建议两个模型各用独立环境。HERON 还需另备源代码和预训练权重，详见 <a href="#s6-9">Harmonize</a>。</td></tr>
 <tr><td>BrainNet Viewer 2.0</td><td>可选</td><td>在查看器中显示皮层表面图。</td></tr>
 <tr><td>dcm2niix</td><td>已内置</td><td>发布包中包含 Windows、macOS 和 Linux 版本。</td></tr>
 <tr><td>内存</td><td>8 GB 以上</td><td>高分辨率的 Degree 和 Gradients 需要更多，见<a href="#s10">性能</a>一章。</td></tr>
@@ -258,19 +261,19 @@ figcaption{color:var(--mute);font-size:14px;margin-top:6px}
 
 <h3 id="s2-2"><span class="num">2.2</span> 安装</h3>
 <ol>
-<li>从 GitHub 或 NITRC 下载 <code>SeeCAT-2.0.0.zip</code> 并解压。</li>
+<li>从 GitHub Releases 下载 <code>SeeCAT-2.1.0.zip</code> 并解压。</li>
 <li>在 MATLAB 中：
 <pre><code>addpath('path/to/spm');
-addpath('path/to/SeeCAT-2.0.0/SeeCAT');
+addpath('path/to/SeeCAT-2.1.0/SeeCAT');
 savepath   % 可选：为以后的会话保存路径</code></pre></li>
 <li>打开主窗口：
 <pre><code>SeeCAT</code></pre></li>
 </ol>
-<div class="note"><b>macOS。</b>首次运行时 dcm2niix 如被系统拦截，可在"系统设置 → 隐私与安全性"中允许，或运行 <code>xattr -dr com.apple.quarantine SeeCAT-2.0.0/external</code>。</div>
+<div class="note"><b>macOS。</b>首次运行时 dcm2niix 如被系统拦截，可在"系统设置 → 隐私与安全性"中允许，或运行 <code>xattr -dr com.apple.quarantine SeeCAT-2.1.0/external</code>。</div>
 <div class="note"><b>Linux。</b>内置的 dcm2niix 需要 glibc 2.29 以上（Ubuntu 20.04+、Debian 11+、RHEL/Rocky 9+）。较旧的系统请自行安装 dcm2niix（如 <code>pip install dcm2niix</code>），放到 PATH 中，或把环境变量 <code>SEECAT_DCM2NIIX</code> 设为它的路径。</div>
 
 <h3 id="s2-3"><span class="num">2.3</span> 发布包内容</h3>
-<pre><code>SeeCAT-2.0.0/
+<pre><code>SeeCAT-2.1.0/
   SeeCAT/              工具箱本体：把这个文件夹加入路径
     SeeCAT.m           打开主窗口
     +seecat/           全部函数（seecat.config、seecat.run、seecat.viewer 等）
@@ -607,6 +610,7 @@ sub-CSUHC0002_T1w         T1w   0                           cnr outlier         
 
 <h3 id="s6-6"><span class="num">6.6</span> Seed FC</h3>
 <p>基于种子点的功能连接。对每个 run 和每个种子点，计算种子点体素（有信号的体素，使用剔除后保留的帧）的平均信号与结果 mask 内每个体素的相关（Mask：默认为脑 mask，也可选灰质或 mask 文件；见下文“掩膜”），写出 Pearson r 图和 Fisher z 图（z = atanh r）。Harmonize 和 Statistics 请使用 z 图。</p>
+<p><b>个体连接图的可靠性。</b>记录每个 run 在剔除坏帧后的有效分钟数。核查某位被试的连接图时，可分别在两个独立 run 或 session 上使用相同种子点、预处理设置和空间掩膜计算连接图。在两张图的共同有效体素内，计算未经阈值化的 z 图之间的空间相关，并报告两次的有效时长和相关系数。所需时长取决于采集方式和研究指标。一项纳入 8 名青少年的多回波研究使用了约 80 分钟的数据，发现连接可靠性和网络边界稳定性随数据量变化的程度不同。<a href="https://pubmed.ncbi.nlm.nih.gov/42508279/">青少年精细功能映射研究</a>。</p>
 <figure><a href="../images/fc_page.png"><img src="../images/fc_page.png" alt="两个球形种子点（PCC 和 mPFC）的 Seed FC。表格中球形和 mask 可以混合；Check 列显示某行还缺什么。" loading="lazy"></a><figcaption><b>图 11.</b> 两个球形种子点（PCC 和 mPFC）的 Seed FC。表格中球形和 mask 可以混合；Check 列显示某行还缺什么。</figcaption></figure>
 <h4>种子点</h4>
 <ul>
@@ -675,6 +679,7 @@ group/gradientsVox4/gradientsVox4_lambdas.tsv     每个 run 的特征值、解�
 
 <h3 id="s6-9"><span class="num">6.9</span> Harmonize</h3>
 <p>多中心研究的每张图都带有中心和扫描仪差异。Harmonize 在计算指标（Seed FC、Degree、Gradients、VBM）之后、统计之前，从被试图中去除这些差异，同时保留你要检验的效应。校正后的图写在原图旁边，desc 标签加上后缀（<code>desc-PCC</code> → <code>desc-PCCComBat</code>）。</p>
+<p>ICA-DP 和 ICA-DP2 用于减少被试图之间的中心差异。AROMA、FIX 处理的是单个 run 的 fMRI 时间序列。请先完成研究所需的时间序列去噪，再计算送入 Harmonize 的被试图。</p>
 <figure><a href="../images/harmonize_page.png"><img src="../images/harmonize_page.png" alt="实例中 PCC 图的 Harmonize：中心列、ComBat，以及要保留其效应的协变量。" loading="lazy"></a><figcaption><b>图 14.</b> 实例中 PCC 图的 Harmonize：中心列、ComBat，以及要保留其效应的协变量。</figcaption></figure>
 <h4>方法</h4>
 <table><thead><tr><th>方法</th><th>做什么</th><th>适用情况</th></tr></thead>
@@ -688,6 +693,7 @@ group/gradientsVox4/gradientsVox4_lambdas.tsv     每个 run 的特征值、解�
 </table>
 <p>各种 ComBat 的结果与 neuroCombat 一致。可以指定一个<b>参考中心</b>保持不变，其他中心向它校正。之后要检验的效应都必须列在要保留的协变量中；否则，在其中心间分布不同的部分，会和中心效应一起被去掉。日志和 <code>group/harmonize&lt;label&gt;_&lt;maps&gt;_&lt;hash&gt;/…_report.json</code>（hash 用于区分不同的图选择）给出校正前后存在中心效应（F 检验 p &lt; 0.05，控制保留的效应）的体素比例。</p>
 <div class="warn"><b>中心样本较小时。</b><code>combat</code>、<code>combat_nonparam</code>、<code>combat_noeb</code>、<code>combat_gam</code> 和 <code>covbat</code> 的尺度（方差）校正会用每个中心自己的标准差去除该中心的残差。每个中心人数少时，这些估计噪声很大，校正后的数据看起来比实际变异更小，后续对保留协变量的检验因而偏于宽松（Nygaard et al. 2016）。在实例 B 中（3 个中心各 10 人，年龄为模拟值），对 ComBat 校正后的 VBM 图做灰质–年龄回归，得到 3 个实际并不存在的簇；用 <code>combat_mean</code>、<code>lm</code>，或不做校正而把中心作为协变量，都没有簇。每个中心少于约 20 人时，SeeCAT 会在日志和报告中给出警告。此时建议使用 <code>combat_mean</code> 或 <code>lm</code>，或不做校正、在 Statistics 中把中心列作为协变量；报告结果前请与未校正的结果对照。</div>
+<p><b>ComBat 拟合前的缺失数据处理。</b>先清点预期扫描及各中心可纳入的人数。被试图若找不到匹配的参与者记录，或必需列中有缺失值，SeeCAT 会跳过该图。一张图中被零或非有限值填充的缺失切片，会使所有被试的共同分析掩膜都排除相应位置。请在质控时检查覆盖范围并处理不完整扫描。协变量缺失时，记录排除或插补方案。采用多重插补时，在软件外生成各份完整的协变量表，对每份表分别拟合 ComBat，再合并下游分析的估计值及其不确定性。用于预测时，仅用训练集估计插补参数。</p>
 <h4>Analyze：比较校正前后的中心差异</h4>
 <p>在 Input 中选择每名独立被试的一张已配准三维 NIfTI 图，并指定 <code>participants.tsv</code> 中的中心列。点击 Input 与 Model 之间的 <b>Analyze</b>。软件逐体素检验各中心的均值是否相等，将 Site 作为分类因子，并调整 Model 中选择的连续、分类及样条协变量。输入筛选、QC 排除和掩膜同样生效。若同一被试选中多张图，或中心与协变量完全混杂，界面会提示调整选择。仅检验每张图均为有限非零值、且拟合后有残差变异的体素。</p>
 <p>表格列出未校正 p &lt; 0.05、0.01、0.001，BH 校正 FDR q &lt; 0.05，以及体素级 FWE p &lt; 0.05 的显著体素数。FWE 沿用 Statistics 的 SPM 阈值，根据残差平滑度及搜索体积计算；无法估计空间平滑度时，按有效检验体素数做 Bonferroni 校正，并在表中标明。选择阈值后点击 <b>Viewer</b>，即可查看这批显著体素的 F 值。修改表单后需重新 Analyze。预分析可独立运行。DeRed 单源中心的应用 PNG 本身无法提供此检验所需的多中心三维图像。</p>
@@ -718,6 +724,7 @@ cfg.dered_training_dir = ''; cfg.input_dir = newApplicationRoot; seecat.run(cfg)
 <li>点击 <b>Run</b>。两个方案均使用 Kruskal–Wallis 检验及 BH 校正后的 q &lt; 0.05 筛选分量。ICA-DP2 固定使用上述阈值和校正方式；高级选项 ICA significance level 和 ICA multiple comparisons 仅用于原版 ICA-DP。方案二还会剔除得分严格低于升序第 ⌊分量数/3⌋ 位的分量，等于阈值的分量保留。分量数为 3 至 5 时阈值等于最低分，因此通过中心效应检验的分量全部通过可重复性筛选。校正使用投影载荷，并保留选定的协变量。按默认标签运行后，可在 Statistics 中选择标签以 <code>ICADP2</code> 或 <code>ICADP2S2</code> 结尾的图；组报告列出所选分量。<a href="https://github.com/Yuxing-Hao/ICA-DP_Harmonization">作者的 ICA_DP_Repeat 脚本</a>。</li>
 </ol>
 <h4>HERON：用训练好的模型校正结构 T1 图像</h4>
+<div class="warn"><b>代码和权重的来源。</b>HERON 会运行所选 Python 代码，加载基于 pickle 的权重文件也可能以当前账户的文件权限执行代码。请使用作者发布的代码和配套权重。如使用第三方版本，先核实来源，再用隔离账户或容器运行，仅授予本次任务所需的输入读取权限和输出目录写入权限。</div>
 <ol>
 <li>下载<a href="https://github.com/NathanChen-2002/HERON-for-MRI-harmonization">作者代码</a>和配套的<a href="https://github.com/NathanChen-2002/HERON-for-MRI-harmonization/releases/tag/Pretrained_weights">预训练权重 checkpoint.pt</a>。适配器支持作者的 <code>Pretrained_weights</code> 发布版本，从 <code>Infer.py</code> 读取模块级整数常量 <code>CUTLOWBOND</code> 和 <code>CUTHIGHBOND</code>。SeeCAT 会执行所选目录内的代码，请从可信来源获取代码及权重，并按发布方提供的 SHA-256 校验权重文件。原版 <code>Infer.py</code> 使用 CUDA。独立 Python 环境需安装支持 CUDA 的 PyTorch，以及 MONAI、NumPy、tqdm 和 einops。若从 NIfTI 制作输入，还需安装 nibabel。</li>
 <li>准备经脑提取、偏置场和强度校正、配准到同一 1 mm MNI 网格的 T1 图。按作者预处理流程生成轴位 <code>.npy</code> 切片栈和两份 JSON 清单。应用文件夹中的清单须命名为 <code>preprocessed_datalist.json</code>，待校正记录用 <code>datasplit="test"</code>。参考清单中，目标中心所选参考被试的记录用 <code>datasplit="train"</code>，用于在推理时提供参考图像。每行记录包含 <code>subject</code>、<code>site</code>、切片栈路径 <code>img</code> 和从 0 开始的切片编号 <code>#slice</code>。相对路径以各自清单所在目录为准；每次扫描所需的每个切片编号均须出现且只出现一次。</li>

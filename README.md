@@ -16,7 +16,7 @@ the `FunImgARW…` folder layout of 1.x.
 | 1.0 beta | working copy of March 2024 |
 | 2.0 rewrite | started 30 October 2026 |
 | 2.0.0 | released 6 November 2026 |
-| 2.1 | in development since November 2026 |
+| 2.1.0 | released 9 December 2026 |
 
 ## Requirements
 
@@ -32,18 +32,18 @@ dcm2niix (for importing DICOM) is included in the release zip.
 
 ## Install
 
-1. Unzip `SeeCAT-<version>.zip`.
+1. Download [SeeCAT-2.1.0.zip](https://github.com/mingruixia/SeeCAT/releases/download/v2.1.0/SeeCAT-2.1.0.zip) from GitHub Releases and unzip it. Choose the named package for the PDF manuals and dcm2niix.
 2. In MATLAB:
 
    ```matlab
    addpath('path/to/spm');
-   addpath('path/to/SeeCAT-<version>/SeeCAT');
+   addpath('path/to/SeeCAT-2.1.0/SeeCAT');
    savepath   % optional
    ```
 
 On macOS, if dcm2niix is blocked the first time, allow it in System
 Settings → Privacy & Security, or run
-`xattr -dr com.apple.quarantine SeeCAT-<version>/external`.
+`xattr -dr com.apple.quarantine SeeCAT-2.1.0/external`.
 
 The bundled Linux dcm2niix needs glibc 2.29 or later (Ubuntu 20.04+, Debian
 11+, RHEL/Rocky 9+). On older systems install dcm2niix yourself (for example
@@ -85,7 +85,9 @@ seecat.viewer('group/.../..._stat-t_statmap.nii.gz')
 | `degree` | voxel-wise degree and strength |
 | `gradient` | connectivity gradients (diffusion map embedding, as BrainSpace) on voxel or atlas nodes, aligned across runs |
 | `harmonize` | multi-site harmonisation: ICA-DP and ICA-DP2 for maps with subject ICA loadings, DeRed paired-site training and model reuse for structural PNG slices, HERON reference-conditioned inference for structural T1 images, and per-subject maps with ComBat (parametric, non-parametric, no EB, location only), ComBat-GAM, CovBat, linear regression |
-| `stat` | GLM group statistics (one-sample, two-sample, paired, ANOVA, regression) with RFT, FDR and TFCE (permutation) inference |
+| `stat` | GLM group statistics (one-sample, two-sample, paired, ANOVA, regression) with RFT, FDR and TFCE (permutation) inference, plus voxelwise GAMLSS for normal and sinh–arcsinh responses |
+
+For GAMLSS, choose **Statistics → Design → gamlss**, select one map per participant and set the predictors for each distribution parameter. Start with `normal` and inspect the fit-status map before interpreting coefficients. See [Statistics](Doc/manual/en/index.html#s6-10) or [统计分析](Doc/manual/zh/index.html#s6-10).
 
 For step-by-step input preparation, model choices, and output formats, see the Harmonize section in the [English manual](Doc/manual/en/index.html#s6-9) or [中文手册](Doc/manual/zh/index.html#s6-9).
 

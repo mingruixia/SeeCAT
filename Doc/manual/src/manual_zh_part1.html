@@ -1,4 +1,4 @@
-<p class="lead">SeeCAT 是用于静息态功能磁共振脑功能连接分析的 MATLAB 工具箱。它把一项研究从 DICOM 文件或 BIDS 数据集出发，经过预处理、质量控制、连接指标计算、多中心校正，一直做到组统计和结果展示；既可以在一个窗口里操作，也可以用脚本运行。本手册介绍 2.0 版：每个部分做什么、怎么做、每个选项的含义、读写哪些文件，并在真实数据上给出完整实例。</p>
+<p class="lead">SeeCAT 是用于静息态功能磁共振脑功能连接分析的 MATLAB 工具箱。它把一项研究从 DICOM 文件或 BIDS 数据集出发，经过预处理、质量控制、连接指标计算、多中心校正，一直做到组统计和结果展示；既可以在一个窗口里操作，也可以用脚本运行。本手册介绍 2.1.0 版：每个部分做什么、怎么做、每个选项的含义、读写哪些文件，并在真实数据上给出完整实例。</p>
 
 <h2>简介</h2>
 
@@ -13,13 +13,15 @@
 <li><b>Seed FC</b>：基于球形或 mask 种子点的功能连接。</li>
 <li><b>Degree</b>：体素水平的度中心性和强度。</li>
 <li><b>Gradients</b>：用扩散映射嵌入计算连接梯度，并在各 run 之间对齐。</li>
-<li><b>Harmonize</b>：用 ComBat 及相关模型去除被试图中的中心和扫描仪效应。</li>
-<li><b>Statistics</b>：组水平一般线性模型（单样本和两样本 t 检验、配对检验、单因素和重复测量方差分析、回归、自定义设计），可加协变量；多重比较校正可用与 SPM 相同的随机场理论和 FDR，也可用基于置换检验的 TFCE。</li>
+<li><b>Harmonize</b>：分析中心间差异，用 ComBat 系列模型、ICA-DP 或 ICA-DP2 等校正被试图，也可用 DeRed 或 HERON 处理结构像。</li>
+<li><b>Statistics</b>：组水平一般线性模型（单样本和两样本 t 检验、配对检验、单因素和重复测量方差分析、回归、自定义设计），可加协变量；多重比较校正可用与 SPM 相同的随机场理论和 FDR，也可用基于置换检验的 TFCE。逐体素 GAMLSS 可为不同分布参数分别指定预测变量。</li>
 <li><b>Viewer</b>：切片显示、阈值、带图谱标签的团块表、拼图、时间序列和皮层表面显示。</li>
 </ul>
 <p>窗口中的每个操作最终都是一个配置（MATLAB 结构体，可保存为 JSON），交给 <code>seecat.run</code> 运行，因此每个分析都可以用脚本重复。</p>
 
-<h3>2.0 版的变化</h3>
+<h3>2.1 版的变化</h3>
+<p>导入前可预览 DICOM 和 NIfTI 的命名，计算连接图时可选择组掩膜。在 <a href="#s6-9">Harmonize</a> 中比较校正前后的中心效应，在 <a href="#s6-10">Statistics</a> 中拟合位置、尺度和可选的形状参数。</p>
+<h4>2.0 版引入的变化</h4>
 <ul>
 <li>全部重写：只依赖 SPM，使用 BIDS 数据，不再使用 1.x 的 <code>FunImgARW…</code> 目录结构。</li>
 <li>输入是 BIDS 数据集，输出采用 BIDS-derivatives 命名，结果可被其他工具读取，其他工具（如 fMRIPrep）的结果也能被 SeeCAT 读取。</li>
@@ -38,6 +40,7 @@
 <tr><td>MATLAB</td><td>在 R2025a 上开发和测试</td><td>Windows、macOS 或 Linux。未在更早版本上测试；SeeCAT 仍可在旧版本上运行，并会在命令行窗口提示一次。不需要其他 MathWorks 工具箱。</td></tr>
 <tr><td>SPM</td><td>SPM25，或 SPM12 r7771 及以上</td><td>需在 MATLAB 路径中。用于层间时间校正、头动校正、配准、分割、标准化、平滑和随机场理论。</td></tr>
 <tr><td>Parallel Computing Toolbox</td><td>可选</td><td>同时处理多个 run；没有时逐个处理。</td></tr>
+<tr><td>Python</td><td>仅 DeRed 和 HERON 需要</td><td>建议两个模型各用独立环境。HERON 还需另备源代码和预训练权重，详见 <a href="#s6-9">Harmonize</a>。</td></tr>
 <tr><td>BrainNet Viewer 2.0</td><td>可选</td><td>在查看器中显示皮层表面图。</td></tr>
 <tr><td>dcm2niix</td><td>已内置</td><td>发布包中包含 Windows、macOS 和 Linux 版本。</td></tr>
 <tr><td>内存</td><td>8 GB 以上</td><td>高分辨率的 Degree 和 Gradients 需要更多，见<a href="#s10">性能</a>一章。</td></tr>
@@ -45,19 +48,19 @@
 
 <h3>安装</h3>
 <ol>
-<li>从 GitHub 或 NITRC 下载 <code>SeeCAT-2.0.0.zip</code> 并解压。</li>
+<li>从 GitHub Releases 下载 <code>SeeCAT-2.1.0.zip</code> 并解压。</li>
 <li>在 MATLAB 中：
 <pre><code>addpath('path/to/spm');
-addpath('path/to/SeeCAT-2.0.0/SeeCAT');
+addpath('path/to/SeeCAT-2.1.0/SeeCAT');
 savepath   % 可选：为以后的会话保存路径</code></pre></li>
 <li>打开主窗口：
 <pre><code>SeeCAT</code></pre></li>
 </ol>
-<div class="note"><b>macOS。</b>首次运行时 dcm2niix 如被系统拦截，可在"系统设置 → 隐私与安全性"中允许，或运行 <code>xattr -dr com.apple.quarantine SeeCAT-2.0.0/external</code>。</div>
+<div class="note"><b>macOS。</b>首次运行时 dcm2niix 如被系统拦截，可在"系统设置 → 隐私与安全性"中允许，或运行 <code>xattr -dr com.apple.quarantine SeeCAT-2.1.0/external</code>。</div>
 <div class="note"><b>Linux。</b>内置的 dcm2niix 需要 glibc 2.29 以上（Ubuntu 20.04+、Debian 11+、RHEL/Rocky 9+）。较旧的系统请自行安装 dcm2niix（如 <code>pip install dcm2niix</code>），放到 PATH 中，或把环境变量 <code>SEECAT_DCM2NIIX</code> 设为它的路径。</div>
 
 <h3>发布包内容</h3>
-<pre><code>SeeCAT-2.0.0/
+<pre><code>SeeCAT-2.1.0/
   SeeCAT/              工具箱本体：把这个文件夹加入路径
     SeeCAT.m           打开主窗口
     +seecat/           全部函数（seecat.config、seecat.run、seecat.viewer 等）

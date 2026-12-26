@@ -76,6 +76,7 @@ sub-CSUHC0002_T1w         T1w   0                           cnr outlier         
 
 <h3>Seed FC</h3>
 <p>基于种子点的功能连接。对每个 run 和每个种子点，计算种子点体素（有信号的体素，使用剔除后保留的帧）的平均信号与结果 mask 内每个体素的相关（Mask：默认为脑 mask，也可选灰质或 mask 文件；见下文“掩膜”），写出 Pearson r 图和 Fisher z 图（z = atanh r）。Harmonize 和 Statistics 请使用 z 图。</p>
+<p><b>个体连接图的可靠性。</b>记录每个 run 在剔除坏帧后的有效分钟数。核查某位被试的连接图时，可分别在两个独立 run 或 session 上使用相同种子点、预处理设置和空间掩膜计算连接图。在两张图的共同有效体素内，计算未经阈值化的 z 图之间的空间相关，并报告两次的有效时长和相关系数。所需时长取决于采集方式和研究指标。一项纳入 8 名青少年的多回波研究使用了约 80 分钟的数据，发现连接可靠性和网络边界稳定性随数据量变化的程度不同。<a href="https://pubmed.ncbi.nlm.nih.gov/42508279/">青少年精细功能映射研究</a>。</p>
 {{IMG fc_page.png | 两个球形种子点（PCC 和 mPFC）的 Seed FC。表格中球形和 mask 可以混合；Check 列显示某行还缺什么。}}
 <h4>种子点</h4>
 <ul>
@@ -145,6 +146,7 @@ group/gradientsVox4/gradientsVox4_lambdas.tsv     每个 run 的特征值、解�
 
 <h3>Harmonize</h3>
 <p>多中心研究的每张图都带有中心和扫描仪差异。Harmonize 在计算指标（Seed FC、Degree、Gradients、VBM）之后、统计之前，从被试图中去除这些差异，同时保留你要检验的效应。校正后的图写在原图旁边，desc 标签加上后缀（<code>desc-PCC</code> → <code>desc-PCCComBat</code>）。</p>
+<p>ICA-DP 和 ICA-DP2 用于减少被试图之间的中心差异。AROMA、FIX 处理的是单个 run 的 fMRI 时间序列。请先完成研究所需的时间序列去噪，再计算送入 Harmonize 的被试图。</p>
 {{IMG harmonize_page.png | 实例中 PCC 图的 Harmonize：中心列、ComBat，以及要保留其效应的协变量。}}
 <h4>方法</h4>
 <table>
@@ -159,6 +161,7 @@ group/gradientsVox4/gradientsVox4_lambdas.tsv     每个 run 的特征值、解�
 </table>
 <p>各种 ComBat 的结果与 neuroCombat 一致。可以指定一个<b>参考中心</b>保持不变，其他中心向它校正。之后要检验的效应都必须列在要保留的协变量中；否则，在其中心间分布不同的部分，会和中心效应一起被去掉。日志和 <code>group/harmonize&lt;label&gt;_&lt;maps&gt;_&lt;hash&gt;/…_report.json</code>（hash 用于区分不同的图选择）给出校正前后存在中心效应（F 检验 p &lt; 0.05，控制保留的效应）的体素比例。</p>
 <div class="warn"><b>中心样本较小时。</b><code>combat</code>、<code>combat_nonparam</code>、<code>combat_noeb</code>、<code>combat_gam</code> 和 <code>covbat</code> 的尺度（方差）校正会用每个中心自己的标准差去除该中心的残差。每个中心人数少时，这些估计噪声很大，校正后的数据看起来比实际变异更小，后续对保留协变量的检验因而偏于宽松（Nygaard et al. 2016）。在实例 B 中（3 个中心各 10 人，年龄为模拟值），对 ComBat 校正后的 VBM 图做灰质–年龄回归，得到 3 个实际并不存在的簇；用 <code>combat_mean</code>、<code>lm</code>，或不做校正而把中心作为协变量，都没有簇。每个中心少于约 20 人时，SeeCAT 会在日志和报告中给出警告。此时建议使用 <code>combat_mean</code> 或 <code>lm</code>，或不做校正、在 Statistics 中把中心列作为协变量；报告结果前请与未校正的结果对照。</div>
+<p><b>ComBat 拟合前的缺失数据处理。</b>先清点预期扫描及各中心可纳入的人数。被试图若找不到匹配的参与者记录，或必需列中有缺失值，SeeCAT 会跳过该图。一张图中被零或非有限值填充的缺失切片，会使所有被试的共同分析掩膜都排除相应位置。请在质控时检查覆盖范围并处理不完整扫描。协变量缺失时，记录排除或插补方案。采用多重插补时，在软件外生成各份完整的协变量表，对每份表分别拟合 ComBat，再合并下游分析的估计值及其不确定性。用于预测时，仅用训练集估计插补参数。</p>
 <h4>Analyze：比较校正前后的中心差异</h4>
 <p>在 Input 中选择每名独立被试的一张已配准三维 NIfTI 图，并指定 <code>participants.tsv</code> 中的中心列。点击 Input 与 Model 之间的 <b>Analyze</b>。软件逐体素检验各中心的均值是否相等，将 Site 作为分类因子，并调整 Model 中选择的连续、分类及样条协变量。输入筛选、QC 排除和掩膜同样生效。若同一被试选中多张图，或中心与协变量完全混杂，界面会提示调整选择。仅检验每张图均为有限非零值、且拟合后有残差变异的体素。</p>
 <p>表格列出未校正 p &lt; 0.05、0.01、0.001，BH 校正 FDR q &lt; 0.05，以及体素级 FWE p &lt; 0.05 的显著体素数。FWE 沿用 Statistics 的 SPM 阈值，根据残差平滑度及搜索体积计算；无法估计空间平滑度时，按有效检验体素数做 Bonferroni 校正，并在表中标明。选择阈值后点击 <b>Viewer</b>，即可查看这批显著体素的 F 值。修改表单后需重新 Analyze。预分析可独立运行。DeRed 单源中心的应用 PNG 本身无法提供此检验所需的多中心三维图像。</p>
@@ -189,6 +192,7 @@ cfg.dered_training_dir = ''; cfg.input_dir = newApplicationRoot; seecat.run(cfg)
 <li>点击 <b>Run</b>。两个方案均使用 Kruskal–Wallis 检验及 BH 校正后的 q &lt; 0.05 筛选分量。ICA-DP2 固定使用上述阈值和校正方式；高级选项 ICA significance level 和 ICA multiple comparisons 仅用于原版 ICA-DP。方案二还会剔除得分严格低于升序第 ⌊分量数/3⌋ 位的分量，等于阈值的分量保留。分量数为 3 至 5 时阈值等于最低分，因此通过中心效应检验的分量全部通过可重复性筛选。校正使用投影载荷，并保留选定的协变量。按默认标签运行后，可在 Statistics 中选择标签以 <code>ICADP2</code> 或 <code>ICADP2S2</code> 结尾的图；组报告列出所选分量。<a href="https://github.com/Yuxing-Hao/ICA-DP_Harmonization">作者的 ICA_DP_Repeat 脚本</a>。</li>
 </ol>
 <h4>HERON：用训练好的模型校正结构 T1 图像</h4>
+<div class="warn"><b>代码和权重的来源。</b>HERON 会运行所选 Python 代码，加载基于 pickle 的权重文件也可能以当前账户的文件权限执行代码。请使用作者发布的代码和配套权重。如使用第三方版本，先核实来源，再用隔离账户或容器运行，仅授予本次任务所需的输入读取权限和输出目录写入权限。</div>
 <ol>
 <li>下载<a href="https://github.com/NathanChen-2002/HERON-for-MRI-harmonization">作者代码</a>和配套的<a href="https://github.com/NathanChen-2002/HERON-for-MRI-harmonization/releases/tag/Pretrained_weights">预训练权重 checkpoint.pt</a>。适配器支持作者的 <code>Pretrained_weights</code> 发布版本，从 <code>Infer.py</code> 读取模块级整数常量 <code>CUTLOWBOND</code> 和 <code>CUTHIGHBOND</code>。SeeCAT 会执行所选目录内的代码，请从可信来源获取代码及权重，并按发布方提供的 SHA-256 校验权重文件。原版 <code>Infer.py</code> 使用 CUDA。独立 Python 环境需安装支持 CUDA 的 PyTorch，以及 MONAI、NumPy、tqdm 和 einops。若从 NIfTI 制作输入，还需安装 nibabel。</li>
 <li>准备经脑提取、偏置场和强度校正、配准到同一 1 mm MNI 网格的 T1 图。按作者预处理流程生成轴位 <code>.npy</code> 切片栈和两份 JSON 清单。应用文件夹中的清单须命名为 <code>preprocessed_datalist.json</code>，待校正记录用 <code>datasplit="test"</code>。参考清单中，目标中心所选参考被试的记录用 <code>datasplit="train"</code>，用于在推理时提供参考图像。每行记录包含 <code>subject</code>、<code>site</code>、切片栈路径 <code>img</code> 和从 0 开始的切片编号 <code>#slice</code>。相对路径以各自清单所在目录为准；每次扫描所需的每个切片编号均须出现且只出现一次。</li>

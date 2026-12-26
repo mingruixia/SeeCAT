@@ -4,8 +4,8 @@ function zipFile = make_release(varargin)
 %   make_release('out', 'D:/build', 'cache', 'D:/data/SeeCAT_tools/dcm2niix/v1.0.20260724')
 %
 % Run from any folder with SeeCAT/ on the path. The zip holds the files
-% committed at HEAD (git archive), without tools/ and the 1.0 baseline
-% scripts, plus dcm2niix for Windows, macOS and Linux in
+% committed at HEAD (git archive) for the toolbox, user manuals, licence
+% and current release notes, plus dcm2niix for Windows, macOS and Linux in
 % external/dcm2niix/<win|mac|lnx>/. Each dcm2niix zip is taken from CACHE
 % when it is there, otherwise downloaded from the dcm2niix GitHub release,
 % and is refused unless its size and SHA-256 match the values below.
@@ -62,16 +62,20 @@ end
 
 % committed files only
 tarFile = fullfile(o.out, [name '.tar']);
-git(repo, sprintf('archive --format=tar -o "%s" HEAD', tarFile));
+% Keep development notes, validation material and future top-level files out.
+paths = ['SeeCAT external/dcm2niix/README.md LICENSE THIRD_PARTY_NOTICES README.md CHANGELOG.md ' ...
+    'Doc/manual/index.html Doc/manual/en Doc/manual/zh Doc/manual/images'];
+git(repo, sprintf('-c core.autocrlf=false archive --format=tar -o "%s" HEAD -- %s', tarFile, paths));
 untar(tarFile, stage);
 delete(tarFile);
-for drop = {'tools', 'tests', '.gitignore', '.gitattributes', 'Doc/description.docx', 'Doc/manual/src', 'pax_global_header'}
-    f = fullfile(stage, drop{1});
-    if exist(f, 'dir')
-        rmdir(f, 's');
-    elseif exist(f, 'file')
-        delete(f);
-    end
+header = fullfile(stage,'pax_global_header');
+if isfile(header), delete(header); end
+% Earlier development and benchmark history remains in the repository.
+notes = fullfile(stage,'CHANGELOG.md');
+text = fileread(notes);
+headings = regexp(text,'(?m)^## ','start');
+if numel(headings)>1
+    writeText(notes,text(1:headings(2)-1));
 end
 
 % the PDF manuals: built by Doc/manual/src/build.py --pdf, not kept in git
@@ -180,6 +184,6 @@ end
 
 function writeText(file, txt)
 fid = fopen(file, 'w');
-fwrite(fid, txt, 'char');
+fwrite(fid, unicode2native(txt, 'UTF-8'), 'uint8');
 fclose(fid);
 end

@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased: 2.1 development
+## 2.1.0 (2026-12-09)
 
 ### Fixed
+- GAMLSS marks constant responses as degenerate even when floating-point rounding leaves a nonzero residual.
+- When several linked datasets have participants tables, select the intended table explicitly. A directly linked table takes precedence over a parent folder.
 - The Statistics map selector handles Suffix filters across multiple images. The Statistics form retains GLM correction settings when switching models.
 - Statistics and Harmonize find the source participants table when local BIDS derivatives live outside the input dataset.
 
@@ -10,7 +12,7 @@
 - GAMLSS uses parallel workers for iterative voxel fits when a pool is available.
 - NIfTI reads onto a reference grid reuse the selected frame headers. Compressed inputs are also cleaned up if a later input fails to open.
 - Statistics reuses shared covariance calculations in voxelwise models with image covariates and computes F contrasts in their tested subspace.
-- Degree computes each off-diagonal correlation block once and accumulates both endpoints. When all three signs are requested, it reuses the positive and negative maps for absolute degree and strength. Distance intervals are evaluated once per block and shared across output maps. Public-data subset timings and numerical comparisons are in [the performance notes](Doc/design/performance.md).
+- Degree computes each off-diagonal correlation block once and accumulates both endpoints. When all three signs are requested, it reuses the positive and negative maps for absolute degree and strength. Distance intervals are evaluated once per block and shared across output maps.
 
 ### Added
 - Statistics supports voxelwise GAMLSS with normal and penalized sinh–arcsinh distributions, separate predictors for each distribution parameter, and fit-status maps.
@@ -89,8 +91,6 @@
   names it. With 50 frames the standard error of r is about 0.15. It is a
   hard lower limit; the QC rule `censor.min_minutes` (5 min) stays the one
   that suggests exclusions. `seecat.conn.kept_frames` counts kept frames.
-- Tests: tests/unit/test_nifti.m on synthetic exports
-  (tests/data/make_nifti_demo.m); test_dicom covers auto naming and dry runs.
 
 ### Changed
 - from_dicom names BOLD-like series that no rule names (`'auto', false`
@@ -108,10 +108,9 @@
   empty the group mask). The check (`seecat.gradient.covered`) reads only the
   masks and the headers of the series, in the plan, before the group mask is built; the list is
   `cfg.empty_mask`, a result of the plan like `few_frames`. Seed FC and
-  Degree are unchanged: there the run fails. Test:
-  testGradientsLeavesOutShortAndUncoveredRuns in tests/unit/test_review4.m.
+  Degree are unchanged: there the run fails.
 
-### Fixed (2026-11-12 review; tests in tests/unit/test_review5.m)
+### Fixed (2026-11-12)
 - *Gradients could leave out a run that had data, or keep one that had
   none.* The coverage check (`seecat.gradient.covered`) resampled the mask
   or atlas to the grid the run's brain mask is stored on, while the analysis
@@ -129,7 +128,7 @@
   (`seecat.conn.group_mask`), as before. The paragraph (English and Chinese)
   now says so and what to look at.
 
-### Fixed (2026-11-11 review; tests in tests/unit/test_review4.m)
+### Fixed (2026-11-11)
 - *The config saved by a run could not be run again.* When a plan left
   runs out, it added their names to the config (`few_frames`, Gradients
   below `min_frames`; `qc_excluded`, runs excluded by QC), `seecat.run`
@@ -151,7 +150,7 @@
   option using it (`min_frames`, `n_workers`, `dummy_scans`, `n_components`,
   `n_maps`, `tfce.n_perm`, `censor.before`/`after` and others).
 
-### Fixed (2026-11-10 review; tests in tests/unit/test_conn.m)
+### Fixed (2026-11-10)
 - *An empty analysis mask gave maps of zeros with status ok.* A mask file
   in another space could miss the BOLD grid while the brain or group mask
   (or, with the mask as given, the seeds of Seed FC) kept the check of
@@ -164,7 +163,7 @@
   are kept (now `min_frames`, default 50), giving the frames kept, total
   and censored.
 
-### Fixed (2026-11-09 review; tests in tests/unit/test_conn.m and test_nifti.m)
+### Fixed (2026-11-09)
 - *A group mask was reused on the wrong grid.* `seecat.conn.group_mask`
   kept an existing file when its voxels matched, even if the runs had moved
   to another grid (same arrays, new affine); the seeds and maps then fell
@@ -183,7 +182,7 @@
   (`S01_memory_bold`, `S02_motor_bold`), the run is named `task-unknown`
   with the note "task not known" instead of `task-rest`.
 
-### Fixed (2026-11-07 review; tests in tests/unit/test_review3.m and test_nifti.m)
+### Fixed (2026-11-07)
 - *Numbered 3D volumes of different subjects or runs were merged.* Only the
   number at the end of a file name may change within a series
   (`S01_rest_0001` and `S02_rest_0001`, or `run1_vol0001` and
