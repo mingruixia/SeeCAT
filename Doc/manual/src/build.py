@@ -245,9 +245,11 @@ def pdf(lang, src, toc):
     browsers = [r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
                 r'C:\Program Files\Microsoft\Edge\Application\msedge.exe',
                 r'C:\Program Files\Google\Chrome\Application\chrome.exe']
-    exe = next((b for b in browsers if os.path.exists(b)), None) or shutil.which('msedge') or shutil.which('chrome')
-    if exe is None:
+    browsers.extend([shutil.which('msedge'), shutil.which('chrome')])
+    available = [b for b in dict.fromkeys(browsers) if b and os.path.isfile(b)]
+    if not available:
         raise SystemExit('No Edge or Chrome found for the PDF.')
+    exe = available[0]
     name = {'en': 'SeeCAT_Manual_EN.pdf', 'zh': 'SeeCAT_Manual_ZH.pdf'}[lang]
     out = os.path.join(MAN, name)
     page = os.path.join(MAN, lang, '_print.html')
@@ -257,7 +259,16 @@ def pdf(lang, src, toc):
     try:
         for attempt in range(3):                  # page numbers settle in the second pass
             open(page, 'w', encoding='utf-8').write(print_html(lang, src, toc, pages))
-            render(exe, page, out)
+            while True:
+                try:
+                    render(exe, page, out)
+                    break
+                except (OSError, subprocess.SubprocessError) as error:
+                    available.pop(0)
+                    if not available:
+                        raise
+                    exe = available[0]
+                    print(f'{error}. Retrying with {exe}')
             new = heading_pages(out, toc)
             if new == pages:
                 break
@@ -279,7 +290,7 @@ def render(exe, page, out):
     finally:
         shutil.rmtree(profile, ignore_errors=True)
     if not os.path.exists(out):
-        raise SystemExit('The browser wrote no PDF: ' + out)
+        raise OSError('The browser wrote no PDF: ' + out)
 
 
 def git(*args):
